@@ -5,6 +5,7 @@ import { useCartStore, getCartItemKey } from '../stores/cartStore';
 import { useAuthStore } from '../stores/authStore';
 import { useToastStore } from '../stores/toastStore';
 import CartItemRow from '../components/cart/CartItemRow.vue';
+import CartSuggestedProducts from '../components/cart/CartSuggestedProducts.vue';
 import {
   ArrowRight,
   ShieldCheck,
@@ -46,36 +47,6 @@ function goToCheckout() {
   }
   router.push('/checkout');
 }
-
-const suggestedUpsells = [
-  {
-    id: 'sug-1',
-    name: 'Sữa Chua Hy Lạp Lên Men Tự Nhiên 250g',
-    desc: 'Giàu lợi khuẩn probiotic, ít đường, cấu trúc dẻo mịn',
-    price: 45000,
-    protein: '10g Protein / hộp',
-    tag: 'Ăn kèm Granola',
-    image: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    id: 'sug-2',
-    name: 'Mì Konjac Sợi Phở Ăn Kiêng 200g',
-    desc: 'Hàm lượng calo gần như bằng 0, giàu chất xơ hòa tan',
-    price: 32000,
-    protein: '12 kcal / gói',
-    tag: 'Low-Carb / Keto',
-    image: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    id: 'sug-3',
-    name: 'Thanh Ngũ Cốc Protein Bar Vị Socola Đen',
-    desc: 'Bổ sung năng lượng tức thì trước và sau buổi tập',
-    price: 28000,
-    protein: '15g Whey Protein',
-    tag: 'Tiện lợi tập luyện',
-    image: 'https://images.unsplash.com/photo-1622484216858-a5b4819779df?auto=format&fit=crop&w=400&q=80',
-  },
-];
 </script>
 
 <template>
@@ -298,72 +269,7 @@ const suggestedUpsells = [
       </aside>
     </div>
 
-    <!-- Món ăn kèm gợi ý cho bữa ăn của bạn (Figma 04 Bottom Section) -->
-    <div class="pt-12 border-t border-[#E3E8DC]">
-      <div class="flex items-center justify-between mb-6">
-        <div>
-          <h3 class="font-heading text-2xl font-black text-[#242424]">
-            Món ăn kèm gợi ý cho bữa ăn của bạn
-          </h3>
-        </div>
-        <RouterLink to="/catalog" class="text-sm font-bold text-[#4D6A34] hover:underline">
-          Xem tất cả gợi ý &gt;
-        </RouterLink>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        <div
-          v-for="sug in suggestedUpsells"
-          :key="sug.id"
-          class="p-6 rounded-3xl bg-white border border-[#E3E8DC] hover:border-[#4D6A34] transition-all space-y-4 flex flex-col justify-between shadow-2xs"
-        >
-          <div class="space-y-3.5">
-            <div class="relative rounded-2xl overflow-hidden aspect-16/10">
-              <img :src="sug.image" :alt="sug.name" class="w-full h-full object-cover" loading="lazy" />
-              <span class="absolute top-2.5 left-2.5 px-3 py-1 rounded-full bg-white/95 text-xs font-bold text-[#242424] shadow-2xs">
-                {{ sug.tag }}
-              </span>
-            </div>
-
-            <div>
-              <h4 class="font-heading text-base font-bold text-[#242424] line-clamp-1">{{ sug.name }}</h4>
-              <p class="text-xs text-[#7A866E] line-clamp-1 mt-1">{{ sug.desc }}</p>
-            </div>
-          </div>
-
-          <div class="pt-4 border-t border-[#F0F3EC] flex items-center justify-between">
-            <div>
-              <span class="font-heading font-black text-base text-[#242424] block">{{ formatVnd(sug.price) }}</span>
-              <span class="text-xs font-semibold text-[#4D6A34]">{{ sug.protein }}</span>
-            </div>
-
-            <button
-              type="button"
-              @click="cartStore.addItem({
-                id: sug.id,
-                code: 'NM-SUG',
-                name: sug.name,
-                category: 'snacks-nuts',
-                categoryName: 'Gợi ý thêm',
-                price: sug.price,
-                image: sug.image,
-                description: sug.desc,
-                ingredients: ['Tự nhiên'],
-                nutrition: { calories: 120, protein: 10, carbs: 5, fat: 2, sugar: 1 },
-                stock: 99,
-                rating: 4.8,
-                reviewCount: 30,
-                badges: [sug.tag],
-                bestFor: 'Ăn kèm',
-              }, 1, 'Tiêu chuẩn')"
-              class="px-4 py-2 rounded-xl bg-[#EBF7E5] hover:bg-[#4D6A34] text-[#4D6A34] hover:text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer min-h-[36px]"
-            >
-              <ShoppingBag class="w-4 h-4" />
-              <span>Thêm</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- Món ăn kèm gợi ý cho bữa ăn của bạn -->
+    <CartSuggestedProducts />
   </div>
 </template>
