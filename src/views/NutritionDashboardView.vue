@@ -33,6 +33,7 @@ import {
   PieChart,
   Bell,
   Check,
+  X,
   Trash2,
 } from "lucide-vue-next";
 
@@ -55,7 +56,12 @@ const isProductPickerOpen = ref(false);
 const isProductPickerLoading = ref(false);
 const productPickerSearch = ref("");
 const productPickerError = ref("");
+const productPickerMoreError = ref("");
+const isLoadingMoreMealProducts = ref(false);
+const mealProductPage = ref(1);
+const mealProductTotalPages = ref(1);
 const mealProductOptions = ref<Product[]>([]);
+const MEAL_PRODUCT_PAGE_SIZE = 12;
 const scanError = ref("");
 const scanResult = ref<NutritionImagePrediction | null>(null);
 const scanIsLabel = computed(
@@ -417,6 +423,7 @@ function addScanResultToDiary() {
     fat: scanResult.value.predictedFat,
     sugar: scanResult.value.predictedSugar ?? 0,
   };
+  mealNutritionFieldsLocked.value = false;
   isMealModalOpen.value = true;
 }
 
@@ -430,11 +437,18 @@ async function openMealProductPicker() {
 async function loadMealProducts() {
   isProductPickerLoading.value = true;
   productPickerError.value = "";
+  productPickerMoreError.value = "";
+  mealProductPage.value = 1;
+  mealProductTotalPages.value = 1;
   try {
     const result = await fetchProducts(
-      productPickerSearch.value.trim()
-        ? { search: productPickerSearch.value.trim() }
-        : {},
+      {
+        ...(productPickerSearch.value.trim()
+          ? { search: productPickerSearch.value.trim() }
+          : {}),
+        page: 1,
+        limit: MEAL_PRODUCT_PAGE_SIZE,
+      },
     );
     mealProductOptions.value = result.products.filter(
       (product) =>
@@ -448,6 +462,8 @@ async function loadMealProducts() {
           product.nutrition.sugar,
         ].every(Number.isFinite),
     );
+    mealProductPage.value = result.page;
+    mealProductTotalPages.value = result.totalPages;
   } catch (error: unknown) {
     mealProductOptions.value = [];
     productPickerError.value =
@@ -456,6 +472,61 @@ async function loadMealProducts() {
         : "Không tải được danh sách sản phẩm.";
   } finally {
     isProductPickerLoading.value = false;
+  }
+}
+
+async function loadMoreMealProducts() {
+  if (
+    isProductPickerLoading.value ||
+    isLoadingMoreMealProducts.value ||
+    mealProductPage.value >= mealProductTotalPages.value
+  )
+    return;
+
+  isLoadingMoreMealProducts.value = true;
+  productPickerMoreError.value = "";
+  try {
+    const result = await fetchProducts({
+      ...(productPickerSearch.value.trim()
+        ? { search: productPickerSearch.value.trim() }
+        : {}),
+      page: mealProductPage.value + 1,
+      limit: MEAL_PRODUCT_PAGE_SIZE,
+    });
+    mealProductOptions.value = [
+      ...mealProductOptions.value,
+      ...result.products.filter(
+        (product) =>
+          product.stock > 0 &&
+          product.nutrition &&
+          [
+            product.nutrition.calories,
+            product.nutrition.protein,
+            product.nutrition.carbs,
+            product.nutrition.fat,
+            product.nutrition.sugar,
+          ].every(Number.isFinite),
+      ),
+    ];
+    mealProductPage.value = result.page;
+    mealProductTotalPages.value = result.totalPages;
+  } catch (error: unknown) {
+    productPickerMoreError.value =
+      error instanceof Error
+        ? error.message
+        : "Không tải thêm được sản phẩm.";
+  } finally {
+    isLoadingMoreMealProducts.value = false;
+  }
+}
+
+function handleMealProductListScroll(event: Event) {
+  const list = event.currentTarget;
+  if (
+    list instanceof HTMLElement &&
+    list.scrollHeight - list.scrollTop - list.clientHeight < 48
+  ) {
+    void loadMoreMealProducts();
   }
 }
 
@@ -470,6 +541,7 @@ function chooseMealProduct(product: Product) {
     fat: product.nutrition.fat,
     sugar: product.nutrition.sugar,
   };
+  mealNutritionFieldsLocked.value = true;
   isProductPickerOpen.value = false;
   isMealModalOpen.value = true;
 }
@@ -486,6 +558,7 @@ function openRecommendedProduct(product: Product) {
 }
 
 const isMealModalOpen = ref(false);
+const mealNutritionFieldsLocked = ref(false);
 const mealForm = ref<CreateNutritionDiaryMeal>({
   date: selectedDate.value,
   mealType: "breakfast",
@@ -507,6 +580,7 @@ function openMealForm(type: MealType = "breakfast") {
     fat: 0,
     sugar: 0,
   };
+  mealNutritionFieldsLocked.value = false;
   isMealModalOpen.value = true;
 }
 async function saveMeal() {
@@ -627,7 +701,7 @@ async function addWater(amount: number) {
         aria-labelledby="meal-product-picker-title"
       >
         <header class="flex items-start justify-between gap-4">
-          <div>
+          <div class="flex flex-1 flex-col">
             <h2
               id="meal-product-picker-title"
               class="font-heading text-xl font-bold"
@@ -641,10 +715,10 @@ async function addWater(amount: number) {
           <button
             type="button"
             aria-label="Đóng"
-            class="rounded-lg px-3 py-1 text-lg hover:bg-[#F3F6EE]"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#536124] transition hover:bg-[#F3F6EE]"
             @click="isProductPickerOpen = false"
           >
-            ×
+            <X class="h-6 w-6" stroke-width="2.5" />
           </button>
         </header>
         <form class="flex gap-2" @submit.prevent="loadMealProducts">
@@ -673,12 +747,30 @@ async function addWater(amount: number) {
           Đang tải sản phẩm...
         </p>
         <p
-          v-else-if="mealProductOptions.length === 0"
+          v-else-if="mealProductOptions.length === 0 && mealProductPage >= mealProductTotalPages"
           class="py-8 text-center text-sm text-[#68725F]"
         >
           Không tìm thấy sản phẩm còn hàng có đủ thông tin dinh dưỡng.
         </p>
-        <ul v-else class="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
+        <div
+          v-else-if="mealProductOptions.length === 0"
+          class="py-6 text-center text-sm text-[#68725F]"
+        >
+          <p>Trang này chưa có sản phẩm phù hợp.</p>
+          <button
+            type="button"
+            :disabled="isLoadingMoreMealProducts"
+            class="mt-3 rounded-xl border border-[#D5DFC8] px-4 py-2 font-semibold text-[#536124] disabled:opacity-50"
+            @click="loadMoreMealProducts"
+          >
+            {{ isLoadingMoreMealProducts ? "Đang tải..." : "Tải thêm sản phẩm" }}
+          </button>
+        </div>
+        <ul
+          v-else
+          class="max-h-[55vh] space-y-2 overflow-y-auto pr-1"
+          @scroll.passive="handleMealProductListScroll"
+        >
           <li v-for="product in mealProductOptions" :key="product.id">
             <button
               type="button"
@@ -706,7 +798,20 @@ async function addWater(amount: number) {
               >
             </button>
           </li>
+          <li v-if="mealProductPage < mealProductTotalPages" class="py-2 text-center">
+            <button
+              type="button"
+              :disabled="isLoadingMoreMealProducts"
+              class="rounded-xl border border-[#D5DFC8] px-4 py-2 text-xs font-bold text-[#536124] disabled:opacity-50"
+              @click="loadMoreMealProducts"
+            >
+              {{ isLoadingMoreMealProducts ? "Đang tải..." : "Tải thêm sản phẩm" }}
+            </button>
+          </li>
         </ul>
+        <p v-if="productPickerMoreError" role="alert" class="text-sm text-red-700">
+          {{ productPickerMoreError }}
+        </p>
       </section>
     </div>
     <div
@@ -770,8 +875,14 @@ async function addWater(amount: number) {
               min="0"
               :max="field === 'calories' ? 10000 : 1000"
               step="0.1"
+              :readonly="mealNutritionFieldsLocked"
               required
-              class="mt-1 w-full rounded-xl border p-3"
+              :class="[
+                'mt-1 w-full rounded-xl border p-3',
+                mealNutritionFieldsLocked
+                  ? 'cursor-not-allowed bg-[#F3F6EE] text-[#68725F]'
+                  : 'bg-white',
+              ]"
           /></label>
         </div>
         <p class="text-xs text-[#68725F]">
@@ -866,9 +977,9 @@ async function addWater(amount: number) {
       <div
         class="bg-white p-7 rounded-3xl border border-[#E3E8DC] shadow-2xs flex flex-col justify-between space-y-6"
       >
-        <div>
+        <div class="flex flex-1 flex-col">
           <div
-            class="flex items-center justify-between border-b border-[#F0F3EC] pb-3.5"
+            class="h-[50px] flex items-center justify-between border-b border-[#F0F3EC] pb-3.5"
           >
             <div class="flex items-center gap-3">
               <div
@@ -885,67 +996,67 @@ async function addWater(amount: number) {
                 }}</span>
               </div>
             </div>
-            <span
-              class="px-3 py-1 rounded-full bg-white border border-[#D5DFC8] text-[11px] font-bold text-[#536124]"
-            >
-              {{ goalLabel }}
-            </span>
           </div>
 
-          <div class="flex items-center justify-between gap-6 py-6 px-2">
-            <!-- Donut Graphic Circular Gauge -->
-            <div
-              class="relative w-32 h-32 shrink-0 flex items-center justify-center"
-            >
-              <svg class="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                <!-- Vòng nền -->
-                <path
-                  class="text-[#EBF1E6]"
-                  stroke-width="3.5"
-                  stroke="currentColor"
-                  fill="none"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <!-- Vòng tiến độ -->
-                <path
-                  class="text-[#536124]"
-                  :stroke-dasharray="`${calorieTarget === null ? 0 : Math.min(100, ((diary?.totals.calories ?? 0) / calorieTarget) * 100)}, 100`"
-                  stroke-width="3.8"
-                  stroke-linecap="round"
-                  stroke="currentColor"
-                  fill="none"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-              </svg>
+          <div
+            class="flex flex-1 flex-col items-center justify-center gap-6 py-6"
+          >
+            <div class="flex justify-center">
+              <!-- Donut Graphic Circular Gauge -->
               <div
-                class="absolute flex flex-col items-center justify-center text-center"
+                class="relative h-44 w-44 shrink-0 flex items-center justify-center"
               >
-                <span
-                  class="text-[11px] text-[#7A866E] font-medium leading-none"
-                  >Còn lại</span
+                <svg class="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                  <!-- Vòng nền -->
+                  <path
+                    class="text-[#EBF1E6]"
+                    stroke-width="3.5"
+                    stroke="currentColor"
+                    fill="none"
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  />
+                  <!-- Vòng tiến độ -->
+                  <path
+                    class="text-[#536124]"
+                    :stroke-dasharray="`${calorieTarget === null ? 0 : Math.min(100, ((diary?.totals.calories ?? 0) / calorieTarget) * 100)}, 100`"
+                    stroke-width="3.8"
+                    stroke-linecap="round"
+                    stroke="currentColor"
+                    fill="none"
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  />
+                </svg>
+                <div
+                  class="absolute flex flex-col items-center justify-center text-center"
                 >
-                <span
-                  class="font-heading text-2xl font-black text-[#242424] leading-tight mt-0.5"
-                  >{{ remainingCalories ?? "—" }}</span
-                >
-                <span class="text-[10px] text-[#7A866E] font-bold leading-none"
-                  >kcal</span
-                >
+                  <span
+                    class="text-[11px] text-[#7A866E] font-medium leading-none"
+                    >Còn lại</span
+                  >
+                  <span
+                    class="font-heading text-2xl font-black text-[#242424] leading-tight mt-0.5"
+                    >{{ remainingCalories ?? "—" }}</span
+                  >
+                  <span
+                    class="text-[10px] text-[#7A866E] font-bold leading-none"
+                    >kcal</span
+                  >
+                </div>
               </div>
             </div>
 
-            <!-- Cột thông số Calo bên phải -->
-            <div class="space-y-2.5 text-xs">
-              <div class="flex items-center gap-2">
+            <!-- Thông số Calo bên dưới biểu đồ -->
+            <div class="w-fit space-y-2.5 text-xs">
+              <div class="flex items-center gap-2 whitespace-nowrap">
                 <span class="w-2 h-2 rounded-full bg-[#7A866E]"></span>
                 <span class="text-[#7A866E]">Mục tiêu ngày:</span>
-                <span class="font-bold text-[#242424]">{{
+                <span class="font-bold text-[#242424] whitespace-nowrap">{{
                   calorieTarget === null
                     ? "Chưa thiết lập"
                     : `${calorieTarget.toLocaleString("vi-VN")} kcal`
                 }}</span>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 whitespace-nowrap">
                 <span class="w-2 h-2 rounded-full bg-[#536124]"></span>
                 <span class="text-[#7A866E]">Đã nạp vào:</span>
                 <span class="font-bold text-[#242424]"
@@ -978,7 +1089,7 @@ async function addWater(amount: number) {
       >
         <div>
           <div
-            class="flex items-center justify-between border-b border-[#F0F3EC] pb-3.5"
+            class="h-[50px] flex items-center justify-between border-b border-[#F0F3EC] pb-3.5"
           >
             <div class="flex items-center gap-3">
               <div
@@ -1094,33 +1205,45 @@ async function addWater(amount: number) {
         </div>
 
         <div
-          class="flex justify-between text-xs pt-3 border-t border-[#F0F3EC]"
+          class="rounded-2xl border border-[#E5ECD9] bg-[#F7F9F3] p-3.5"
         >
-          <span class="text-[#536124] font-bold flex items-center gap-1">
-            <Check
-              v-if="hasDiaryData && !dailySugarExceeded"
-              class="w-3.5 h-3.5 stroke-[2.5]"
-            />
-            <span :class="dailySugarExceeded ? 'text-[#C5281C]' : ''">{{
-              !hasDiaryData
-                ? "Chưa có dữ liệu bữa ăn"
-                : dailySugarExceeded
-                  ? `Vượt giới hạn đường ${(mealTotals.sugar - sugarMax).toFixed(1)}g`
-                  : "Trong giới hạn đường"
-            }}</span>
-          </span>
-          <span
-            class="text-[#68725F]"
-            :class="proteinOverTarget > 0 ? 'text-[#C5281C]' : ''"
-          >
-            {{
-              proteinRemaining === null
-                ? "Hoàn thiện hồ sơ để đặt mục tiêu macro"
-                : proteinOverTarget > 0
-                  ? `Vượt ${proteinOverTarget.toFixed(1)}g Đạm`
-                  : `Thiếu: ${proteinRemaining.toFixed(1)}g Đạm`
-            }}
-          </span>
+          <div class="flex items-start gap-3">
+            <div
+              class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#536124] border border-[#E1E8D6]"
+            >
+              <Check
+                v-if="hasDiaryData && !dailySugarExceeded"
+                class="w-4 h-4 stroke-[2.5]"
+              />
+              <PieChart v-else class="w-4 h-4" />
+            </div>
+            <div class="min-w-0">
+              <p
+                class="text-xs font-bold"
+                :class="dailySugarExceeded || proteinOverTarget > 0 ? 'text-[#C5281C]' : 'text-[#536124]'"
+              >
+                {{
+                  !hasDiaryData
+                    ? "Chưa có dữ liệu bữa ăn"
+                    : dailySugarExceeded
+                      ? `Vượt giới hạn đường ${(mealTotals.sugar - sugarMax).toFixed(1)}g`
+                      : "Trong giới hạn đường"
+                }}
+              </p>
+              <p
+                class="mt-1 text-[11px] leading-relaxed"
+                :class="proteinOverTarget > 0 ? 'text-[#C5281C]' : 'text-[#68725F]'"
+              >
+                {{
+                  proteinRemaining === null
+                    ? "Hoàn thiện hồ sơ để đặt mục tiêu macro"
+                    : proteinOverTarget > 0
+                      ? `Vượt ${proteinOverTarget.toFixed(1)}g Đạm`
+                      : `Thiếu: ${proteinRemaining.toFixed(1)}g Đạm`
+                }}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1130,7 +1253,7 @@ async function addWater(amount: number) {
       >
         <div>
           <div
-            class="flex items-center justify-between border-b border-[#F0F3EC] pb-3.5"
+            class="h-[50px] flex items-center justify-between border-b border-[#F0F3EC] pb-3.5"
           >
             <div class="flex items-center gap-3">
               <div
@@ -1513,7 +1636,7 @@ async function addWater(amount: number) {
           to="/catalog"
           class="text-xs sm:text-sm font-bold text-[#536124] hover:underline"
         >
-          Xem tất cả thực phẩm sạch →
+          Xem tất cả →
         </RouterLink>
       </div>
 

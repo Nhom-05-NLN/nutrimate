@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import NutriBotWidget from '../components/chatbot/NutriBotWidget.vue';
 import {
   fetchAdminCustomers,
   fetchAdminNotifications,
@@ -1130,5 +1131,6 @@ async function handleAdminLogout() {
         </Transition>
       </div>
     </Transition>
+    <NutriBotWidget />
   </div>
 </template>
