@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import {
   Activity,
   AlertTriangle,
+  ChevronDown,
   Download,
   Eye,
   HeartPulse,
@@ -48,23 +49,23 @@ const summaryCards = computed(() => [
   {
     label: 'Tổng khách hàng',
     value: pageData.value?.totalCustomers.toLocaleString('vi-VN') ?? '—',
-    detail: 'Đếm trực tiếp từ bảng customers',
+    detail: 'Khách hàng đã đăng ký trên hệ thống',
     icon: Users,
   },
   {
-    label: 'Đã thiết lập mục tiêu BMI',
+    label: 'Có BMI và mục tiêu dinh dưỡng',
     value: pageData.value?.bmiGoalCustomerCount.toLocaleString('vi-VN') ?? '—',
     detail: pageData.value
       ? `${pageData.value.totalCustomers
         ? Math.round((pageData.value.bmiGoalCustomerCount / pageData.value.totalCustomers) * 100)
-        : 0}% tổng khách hàng · dữ liệu Neon`
-      : 'health_profiles liên kết với customers',
+        : 0}% tổng số khách hàng`
+      : 'Đang cập nhật thống kê hồ sơ sức khỏe',
     icon: Activity,
   },
   {
-    label: 'Tương tác với NutriBot thường xuyên',
+    label: 'Tương tác NutriBot thường xuyên',
     value: pageData.value?.frequentChatCustomerCount.toLocaleString('vi-VN') ?? '—',
-    detail: '≥5 tin nhắn khách trong 30 ngày · dữ liệu Neon',
+    detail: 'Từ 5 tin nhắn trong 30 ngày gần nhất',
     icon: MessageCircle,
   },
 ]);
@@ -344,10 +345,10 @@ async function exportCsv() {
         :key="card.label"
         class="rounded-3xl border border-[#E3E8DC] bg-white p-5 shadow-2xs"
       >
-        <div class="flex items-start justify-between gap-3">
-          <div class="text-xs text-[#7A866E]">{{ card.label }}</div>
-          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF1E6] text-[#4D6A34]">
-            <component :is="card.icon" class="h-4 w-4" />
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0 text-xs leading-5 text-[#7A866E]">{{ card.label }}</div>
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EBF1E6] text-[#4D6A34]">
+            <component :is="card.icon" aria-hidden="true" class="h-4 w-4" />
           </span>
         </div>
         <div class="mt-2 break-all font-heading text-xl font-black text-[#2D3B1E]">{{ card.value }}</div>
@@ -378,52 +379,64 @@ async function exportCsv() {
         </div>
       </div>
 
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1.45fr_1fr_1fr_1fr]">
-        <label class="relative block">
-          <span class="mb-1.5 block text-[11px] font-bold text-[#576449]">Tìm kiếm khách hàng</span>
-          <Search class="absolute bottom-[11px] left-3.5 h-4 w-4 text-[#7A866E]" />
-          <input
-            v-model="searchQuery"
-            type="search"
-            maxlength="100"
-            placeholder="Tên, SĐT, email hoặc mã..."
-            class="h-11 w-full rounded-xl border border-[#DEE5D4] bg-[#FAF9F5] pl-10 pr-3 text-xs text-[#2D3B1E] outline-none placeholder:text-[#A3AC98] focus:border-[#536124] focus:bg-white"
-          />
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1.45fr_repeat(3,minmax(0,1fr))]">
+        <label class="block min-w-0">
+          <span class="mb-1.5 block text-xs font-bold text-[#576449]">Tìm kiếm khách hàng</span>
+          <span class="relative block">
+            <Search aria-hidden="true" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A866E]" />
+            <input
+              v-model="searchQuery"
+              type="search"
+              maxlength="100"
+              aria-label="Tìm kiếm khách hàng"
+              placeholder="Tên, số điện thoại hoặc email"
+              class="h-12 w-full rounded-xl border border-[#DEE5D4] bg-[#FAF9F5] pl-10 pr-3 text-sm text-[#2D3B1E] outline-none transition placeholder:text-[#A3AC98] focus:border-[#536124] focus:bg-white focus:ring-2 focus:ring-[#536124]/10"
+            />
+          </span>
         </label>
-        <label class="block">
-          <span class="mb-1.5 block text-[11px] font-bold text-[#576449]">Mục tiêu dinh dưỡng</span>
-          <select
-            v-model="nutritionGoalFilter"
-            class="h-11 w-full rounded-xl border border-[#DEE5D4] bg-[#FAF9F5] px-3 text-xs text-[#576449] outline-none focus:border-[#536124] focus:bg-white"
-          >
-            <option value="all">Tất cả mục tiêu</option>
-            <option value="lose_weight">Giảm cân</option>
-            <option value="maintain_weight">Duy trì cân nặng</option>
-            <option value="gain_weight">Tăng cân</option>
-            <option value="unset">Chưa thiết lập mục tiêu</option>
-          </select>
+        <label class="block min-w-0">
+          <span class="mb-1.5 block text-xs font-bold text-[#576449]">Mục tiêu dinh dưỡng</span>
+          <span class="relative block">
+            <select
+              v-model="nutritionGoalFilter"
+              class="h-12 w-full appearance-none rounded-xl border border-[#DEE5D4] bg-[#FAF9F5] py-0 pl-3 pr-10 text-sm text-[#2D3B1E] outline-none transition focus:border-[#536124] focus:bg-white focus:ring-2 focus:ring-[#536124]/10"
+            >
+              <option value="all">Tất cả mục tiêu</option>
+              <option value="lose_weight">Giảm cân</option>
+              <option value="maintain_weight">Duy trì cân nặng</option>
+              <option value="gain_weight">Tăng cân</option>
+              <option value="unset">Chưa thiết lập mục tiêu</option>
+            </select>
+            <ChevronDown aria-hidden="true" class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#576449]" />
+          </span>
         </label>
-        <label class="block">
-          <span class="mb-1.5 block text-[11px] font-bold text-[#576449]">Hồ sơ BMI</span>
-          <select
-            v-model="bmiProfileFilter"
-            class="h-11 w-full rounded-xl border border-[#DEE5D4] bg-[#FAF9F5] px-3 text-xs text-[#576449] outline-none focus:border-[#536124] focus:bg-white"
-          >
-            <option value="all">Tất cả hồ sơ</option>
-            <option value="set">Đã có chỉ số BMI</option>
-            <option value="unset">Chưa có chỉ số BMI</option>
-          </select>
+        <label class="block min-w-0">
+          <span class="mb-1.5 block text-xs font-bold text-[#576449]">Hồ sơ BMI</span>
+          <span class="relative block">
+            <select
+              v-model="bmiProfileFilter"
+              class="h-12 w-full appearance-none rounded-xl border border-[#DEE5D4] bg-[#FAF9F5] py-0 pl-3 pr-10 text-sm text-[#2D3B1E] outline-none transition focus:border-[#536124] focus:bg-white focus:ring-2 focus:ring-[#536124]/10"
+            >
+              <option value="all">Tất cả hồ sơ</option>
+              <option value="set">Đã có chỉ số BMI</option>
+              <option value="unset">Chưa có chỉ số BMI</option>
+            </select>
+            <ChevronDown aria-hidden="true" class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#576449]" />
+          </span>
         </label>
-        <label class="block">
-          <span class="mb-1.5 block text-[11px] font-bold text-[#576449]">Đơn hàng</span>
-          <select
-            v-model="orderFilter"
-            class="h-11 w-full rounded-xl border border-[#DEE5D4] bg-[#FAF9F5] px-3 text-xs text-[#576449] outline-none focus:border-[#536124] focus:bg-white"
-          >
-            <option value="all">Tất cả đơn hàng</option>
-            <option value="has_orders">Có đơn hàng</option>
-            <option value="no_orders">Chưa có đơn hàng</option>
-          </select>
+        <label class="block min-w-0">
+          <span class="mb-1.5 block text-xs font-bold text-[#576449]">Đơn hàng</span>
+          <span class="relative block">
+            <select
+              v-model="orderFilter"
+              class="h-12 w-full appearance-none rounded-xl border border-[#DEE5D4] bg-[#FAF9F5] py-0 pl-3 pr-10 text-sm text-[#2D3B1E] outline-none transition focus:border-[#536124] focus:bg-white focus:ring-2 focus:ring-[#536124]/10"
+            >
+              <option value="all">Tất cả đơn hàng</option>
+              <option value="has_orders">Có đơn hàng</option>
+              <option value="no_orders">Chưa có đơn hàng</option>
+            </select>
+            <ChevronDown aria-hidden="true" class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#576449]" />
+          </span>
         </label>
       </div>
 
