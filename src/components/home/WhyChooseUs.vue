@@ -46,13 +46,13 @@ const reasons = [
       </div>
 
       <!-- 4 Cards Grid (Figma 01) -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-left">
+      <div class="why-reasons grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-left">
         <div
           v-for="item in reasons"
           :key="item.title"
-          class="p-7 rounded-3xl bg-white border border-[#E3E8DC] hover:border-[#6B7A3A] hover:shadow-xl transition-all space-y-4 flex flex-col justify-between"
+          class="why-card group p-7 rounded-3xl bg-white border border-[#E3E8DC] space-y-4 flex flex-col justify-between"
         >
-          <div class="w-12 h-12 rounded-2xl bg-[#EBF7E5] text-[#6B7A3A] flex items-center justify-center">
+          <div class="why-card-icon w-12 h-12 rounded-2xl bg-[#EBF7E5] text-[#6B7A3A] flex items-center justify-center">
             <component :is="item.icon" class="w-6 h-6 stroke-[1.8]" />
           </div>
 
@@ -69,3 +69,43 @@ const reasons = [
     </div>
   </section>
 </template>
+
+<style scoped>
+.why-card {
+  transition:
+    transform 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.why-card:hover {
+  transform: translateY(-5px);
+  border-color: #6b7a3a;
+  box-shadow: 0 16px 32px rgb(45 59 30 / 12%);
+}
+
+.why-card-icon {
+  transition:
+    transform 220ms ease,
+    background-color 220ms ease,
+    color 220ms ease;
+}
+
+.why-card:hover .why-card-icon {
+  transform: scale(1.08) rotate(-4deg);
+  background-color: #e1efd5;
+  color: #4d6a34;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .why-card,
+  .why-card-icon {
+    transition: none;
+  }
+
+  .why-choose-us:not(.is-visible) .why-card {
+    opacity: 1;
+    transform: none;
+  }
+}
+</style>

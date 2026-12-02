@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS users (
     weight_kg NUMERIC(5, 1),
     age INT,
     gender VARCHAR(10) CHECK (gender IN ('male', 'female', 'other')),
-    activity_level VARCHAR(20) DEFAULT 'moderate',
+    activity_level VARCHAR(20),
     daily_calorie_target INT DEFAULT 1800,
     daily_protein_target INT DEFAULT 110,
     daily_carb_target INT DEFAULT 120,
@@ -40,6 +40,8 @@ COMMENT ON TABLE users IS 'Lưu tài khoản, thông tin cá nhân và các mụ
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avt_url TEXT;
 ALTER TABLE users ALTER COLUMN avt_url TYPE TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS diet_preferences JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE users ALTER COLUMN activity_level DROP DEFAULT;
+ALTER TABLE users ALTER COLUMN nutrition_goal DROP DEFAULT;
 
 -- 2. Bảng định danh khách hàng, liên kết một-một với tài khoản người dùng.
 CREATE TABLE IF NOT EXISTS customers (
@@ -102,8 +104,8 @@ CREATE TABLE IF NOT EXISTS health_profiles (
     weight_kg NUMERIC(5, 1) DEFAULT 65.0,
     weight NUMERIC(5, 1) DEFAULT 65.0,
     bmi NUMERIC(4, 1) DEFAULT 22.5,
-    activity_level VARCHAR(30) DEFAULT 'moderate',
-    nutrition_goal VARCHAR(50) DEFAULT 'maintain',
+    activity_level VARCHAR(30),
+    nutrition_goal VARCHAR(50),
     daily_calorie_target INT DEFAULT 1800,
     calories_target NUMERIC(6, 1) DEFAULT 1800,
     protein_target NUMERIC(6, 1) DEFAULT 110,
@@ -112,6 +114,8 @@ CREATE TABLE IF NOT EXISTS health_profiles (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE health_profiles ALTER COLUMN activity_level DROP DEFAULT;
+ALTER TABLE health_profiles ALTER COLUMN nutrition_goal DROP DEFAULT;
 COMMENT ON TABLE health_profiles IS 'Lưu hồ sơ sức khỏe, chỉ số cơ thể và mục tiêu calo của khách hàng.';
 
 -- ================================================================

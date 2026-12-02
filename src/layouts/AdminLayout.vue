@@ -23,7 +23,6 @@ import {
   Settings,
   Bell,
   Calendar,
-  Leaf,
   Store,
   ChevronRight,
   ChevronLeft,
@@ -502,14 +501,12 @@ async function handleAdminLogout() {
       <div class="flex-1 overflow-y-auto p-6 space-y-6 no-scrollbar">
         <!-- Brand Logo -->
         <div class="flex items-center justify-between">
-          <RouterLink to="/admin" class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-2xl bg-[#536124] text-white flex items-center justify-center shadow-2xs">
-              <Leaf class="w-5 h-5 text-[#EBF7E5]" />
-            </div>
-            <div>
-              <span class="font-heading text-lg font-black text-[#2D3B1E] block leading-none">NutriMate</span>
-              <span class="text-[9px] font-bold text-[#536124] uppercase tracking-wider block mt-1">ADMIN PORTAL</span>
-            </div>
+          <RouterLink to="/admin" class="inline-flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#536124]">
+            <img
+              src="../public/logo_nutrimate_transparent.png"
+              alt="NutriMate"
+              class="h-10 w-auto max-w-[190px] object-contain"
+            />
           </RouterLink>
 
           <button
