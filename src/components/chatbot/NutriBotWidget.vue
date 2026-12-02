@@ -22,6 +22,7 @@ const chatStore = useChatStore();
 const authStore = useAuthStore();
 const router = useRouter();
 const toastStore = useToastStore();
+const isAdminRoute = computed(() => router.currentRoute.value.path.startsWith('/admin'));
 const chatBlocked = computed(() => chatStore.isThinking || chatStore.requiresAuthentication || chatStore.guestSessionExpired);
 const cartStore = useCartStore();
 
@@ -333,7 +334,13 @@ function openSuggestedProduct(product: ChatSuggestedProduct) {
       <!-- Quick Prompt Suggestions -->
       <div v-if="chatStore.error" role="alert" class="px-4 py-2 bg-red-50 text-red-800 text-xs">
         {{ chatStore.error }}
-        <RouterLink v-if="chatStore.requiresAuthentication || chatStore.requiresImageAuthentication" to="/login" class="underline ml-2">Đăng nhập Customer</RouterLink>
+        <RouterLink
+          v-if="chatStore.requiresAuthentication || chatStore.requiresImageAuthentication"
+          :to="isAdminRoute ? '/admin/login' : '/login'"
+          class="underline ml-2"
+        >
+          Đăng nhập để tiếp tục
+        </RouterLink>
         <button v-else-if="chatStore.guestSessionExpired" type="button" :disabled="chatStore.isThinking" class="ml-2 rounded-sm underline transition-colors hover:text-red-950 disabled:cursor-not-allowed disabled:opacity-50" @click="chatStore.restartGuestSession()">Bắt đầu phiên Guest mới</button>
         <button v-else-if="!chatStore.conversationId" type="button" :disabled="chatStore.isThinking" class="ml-2 rounded-sm underline transition-colors hover:text-red-950 disabled:cursor-not-allowed disabled:opacity-50" @click="chatStore.initialize()">Thử kết nối lại</button>
       </div>
@@ -371,7 +378,7 @@ function openSuggestedProduct(product: ChatSuggestedProduct) {
           @click="imageInput?.click()"
           class="p-2.5 rounded-xl border border-[#DEE5D4] bg-white text-[#4D6A34] hover:border-[#B8C9A8] hover:bg-[#F3F6EE] hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 active:scale-95 disabled:opacity-40 transition-all duration-200 min-h-[44px] min-w-[44px] flex items-center justify-center disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none disabled:active:scale-100"
           aria-label="Tải ảnh thực phẩm để ước tính dinh dưỡng"
-          :title="authStore.accessToken ? 'Phân tích ảnh thực phẩm' : 'Đăng nhập Customer để phân tích ảnh'"
+          :title="authStore.accessToken ? 'Phân tích ảnh thực phẩm' : isAdminRoute ? 'Đăng nhập Admin để phân tích ảnh' : 'Đăng nhập để phân tích ảnh'"
         >
           <ImagePlus class="w-4 h-4" />
         </button>
