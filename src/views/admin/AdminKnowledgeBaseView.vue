@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { Bot, CheckCircle2, FilePlus2, FileText, Pencil, RotateCcw, Save, Search, Trash2, X } from 'lucide-vue-next';
+import { Bot, CheckCircle2, ChevronDown, FilePlus2, FileText, Pencil, RotateCcw, Save, Search, Trash2, X } from 'lucide-vue-next';
 import AdminPagination from '../../components/admin/AdminPagination.vue';
 import { ADMIN_PAGE_SIZE, clampAdminPage, paginateItems } from '../../utils/adminPagination';
 import {
@@ -339,15 +339,18 @@ onMounted(() => {
               class="w-full rounded-2xl border border-[#DEE5D4] bg-[#FAF9F5] py-2.5 pl-10 pr-3.5 text-xs text-[#2D3B1E] outline-none transition-colors placeholder:text-[#8C9882] focus:border-[#536124] focus:bg-white"
             />
           </div>
-          <select
-            v-model="selectedCategory"
-            aria-label="Lọc theo danh mục"
-            class="rounded-2xl border border-[#DEE5D4] bg-[#FAF9F5] px-3 py-2.5 text-xs text-[#2D3B1E] outline-none focus:border-[#536124]"
-          >
-            <option value="all">Tất cả danh mục</option>
-            <option v-for="category in categories" :key="category" :value="category">{{ category }}</option>
-            <option value="uncategorized">Chưa phân loại</option>
-          </select>
+          <div class="relative">
+            <select
+              v-model="selectedCategory"
+              aria-label="Lọc theo danh mục"
+              class="appearance-none rounded-2xl border border-[#DEE5D4] bg-[#FAF9F5] py-2.5 pl-3 pr-9 text-xs text-[#2D3B1E] outline-none focus:border-[#536124]"
+            >
+              <option value="all">Tất cả danh mục</option>
+              <option v-for="category in categories" :key="category" :value="category">{{ category }}</option>
+              <option value="uncategorized">Chưa phân loại</option>
+            </select>
+            <ChevronDown class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A866E]" aria-hidden="true" />
+          </div>
           <button
             type="button"
             aria-label="Xóa bộ lọc"
@@ -425,7 +428,7 @@ onMounted(() => {
         </div>
       </section>
 
-      <aside class="h-fit rounded-3xl border border-[#E3E8DC] bg-white p-5 shadow-sm">
+      <aside class="h-fit rounded-3xl border border-[#E3E8DC] bg-white p-5 shadow-sm xl:sticky xl:top-20 xl:self-start">
         <div class="mb-4 flex items-center gap-3">
           <Bot class="h-4 w-4 text-[#4D6A34]" />
           <h2 class="text-lg font-bold text-[#2D3B1E]">
