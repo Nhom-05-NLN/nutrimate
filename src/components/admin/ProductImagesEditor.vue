@@ -100,13 +100,13 @@ function addUrl() {
       <span class="block text-xs mt-1">JPG, PNG, WebP, GIF, AVIF · Tối đa 10 MB mỗi ảnh</span>
     </button>
     <input ref="input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif" class="hidden" @change="change" />
-    <details class="text-xs text-[#7A866E]">
-      <summary class="cursor-pointer">Hoặc thêm bằng đường dẫn ảnh</summary>
+    <div class="text-xs text-[#7A866E]">
+      <p class="font-semibold">Hoặc thêm bằng đường dẫn ảnh</p>
       <div class="flex gap-2 mt-2">
         <input v-model="imageUrl" :disabled="disabled || uploading" type="url" placeholder="https://..." class="min-w-0 flex-1 border border-[#DEE5D4] rounded-xl px-3 py-2" @keydown.enter.prevent="addUrl" />
         <button type="button" :disabled="disabled || uploading" @click="addUrl" class="px-3 py-2 rounded-xl bg-[#EBF1E6] text-[#536124] cursor-pointer">Thêm ảnh</button>
       </div>
-    </details>
+    </div>
     <p v-if="error" role="alert" class="text-xs text-rose-600 whitespace-pre-line">{{ error }}</p>
   </div>
 </template>

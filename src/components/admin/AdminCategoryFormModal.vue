@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue';
-import { X, FolderPlus, AlertCircle } from 'lucide-vue-next';
+import { X, FolderPlus, Edit2, AlertCircle } from 'lucide-vue-next';
 import type { AdminCategoryRecord as AdminCategoryItem } from '../../types';
 import { fetchNextAdminCategoryCode } from '../../services/api';
 
@@ -9,6 +9,7 @@ const props = defineProps<{
   saving?: boolean;
   existingCategories?: AdminCategoryItem[];
   category?: AdminCategoryItem | null;
+  mode: 'create' | 'edit';
 }>();
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
@@ -34,6 +35,15 @@ watch(() => props.modelValue, (open) => {
   codeRequest++;
   if (!open) return;
   errors.value = { code: '', name: '', description: '' };
+  if (props.mode === 'edit') {
+    form.value = {
+      status: props.category?.status ?? true,
+      code: props.category?.code ?? '',
+      name: props.category?.name ?? '',
+      description: props.category?.description ?? '',
+    };
+    return;
+  }
   form.value = {
     status: true,
     code: '',
@@ -44,7 +54,7 @@ watch(() => props.modelValue, (open) => {
 }, { immediate: true });
 
 function handleSubmit() {
-  if (props.saving || codeLoading.value || !form.value.code) return;
+  if (props.saving || (props.mode === 'create' && (codeLoading.value || !form.value.code))) return;
   errors.value = { code: '', name: '', description: '' };
   const name = form.value.name.trim();
   const description = form.value.description.trim();
@@ -75,11 +85,11 @@ onBeforeUnmount(() => {
       <div class="px-6 py-4 bg-[#FAF9F5] border-b border-[#ECEFE7] flex items-center justify-between">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-2xl bg-[#EBF1E6] text-[#536124] flex items-center justify-center">
-            <FolderPlus class="w-5 h-5" />
+              <component :is="mode === 'create' ? FolderPlus : Edit2" class="w-5 h-5" />
           </div>
           <div>
             <h3 class="font-heading text-lg font-black text-[#2D3B1E]">
-              Thêm Danh Mục Mới
+              {{ mode === 'create' ? 'Thêm Danh Mục Mới' : 'Chỉnh Sửa Danh Mục' }}
             </h3>
           </div>
         </div>
@@ -97,7 +107,7 @@ onBeforeUnmount(() => {
         <!-- Mã danh mục & Tên danh mục -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <!-- Mã danh mục -->
-          <div class="sm:col-span-1 space-y-1.5">
+          <div v-if="mode === 'create'" class="sm:col-span-1 space-y-1.5">
             <label class="font-bold text-[#2D3B1E] flex items-center gap-1">
               <span>Mã danh mục</span>
             </label>
@@ -114,11 +124,10 @@ onBeforeUnmount(() => {
               <span>{{ errors.code }}</span>
             </p>
             <button v-if="errors.code" type="button" @click="loadCode" :disabled="codeLoading" class="text-xs text-[#536124] underline">Thử lại</button>
-            <p class="text-[10px] text-[#7A866E]">Mã dự kiến; mã chính thức được cấp khi lưu và có thể thay đổi nếu thêm đồng thời.</p>
           </div>
 
           <!-- Tên danh mục -->
-          <div class="sm:col-span-2 space-y-1.5">
+          <div :class="mode === 'create' ? 'sm:col-span-2' : 'sm:col-span-3'" class="space-y-1.5">
             <label class="font-bold text-[#2D3B1E] flex items-center gap-1">
               <span>Tên danh mục</span>
               <span class="text-rose-500">*</span>
@@ -180,10 +189,10 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="submit"
-            :disabled="saving || codeLoading || !form.code"
+            :disabled="saving || (mode === 'create' && (codeLoading || !form.code))"
             class="px-5 py-2.5 rounded-xl bg-[#536124] hover:bg-[#434F1D] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Tạo danh mục
+            {{ mode === 'create' ? 'Tạo danh mục' : 'Lưu thay đổi' }}
           </button>
         </div>
       </form>
