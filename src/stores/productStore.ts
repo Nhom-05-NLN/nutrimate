@@ -210,7 +210,7 @@ export const useProductStore = defineStore('product', () => {
   const products = ref<Product[]>(FIGMA_SEED_PRODUCTS);
   const totalProducts = ref<number>(FIGMA_SEED_PRODUCTS.length);
   const currentPage = ref<number>(1);
-  const pageSize = ref<number>(8);
+  const pageSize = ref<number>(12);
   const totalPages = ref<number>(Math.ceil(FIGMA_SEED_PRODUCTS.length / pageSize.value));
 
   const categories = ref<Category[]>([

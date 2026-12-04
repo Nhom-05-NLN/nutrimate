@@ -23,7 +23,6 @@ import {
   Settings,
   Bell,
   Calendar,
-  Leaf,
   Store,
   ChevronRight,
   ChevronLeft,
@@ -502,14 +501,12 @@ async function handleAdminLogout() {
       <div class="flex-1 overflow-y-auto p-6 space-y-6 no-scrollbar">
         <!-- Brand Logo -->
         <div class="flex items-center justify-between">
-          <RouterLink to="/admin" class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-2xl bg-[#536124] text-white flex items-center justify-center shadow-2xs">
-              <Leaf class="w-5 h-5 text-[#EBF7E5]" />
-            </div>
-            <div>
-              <span class="font-heading text-lg font-black text-[#2D3B1E] block leading-none">NutriMate</span>
-              <span class="text-[9px] font-bold text-[#536124] uppercase tracking-wider block mt-1">ADMIN PORTAL</span>
-            </div>
+          <RouterLink to="/admin" class="inline-flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#536124]">
+            <img
+              src="../public/logo_nutrimate_transparent.png"
+              alt="NutriMate"
+              class="h-10 w-auto max-w-[190px] object-contain"
+            />
           </RouterLink>
 
           <button
@@ -533,21 +530,29 @@ async function handleAdminLogout() {
               v-for="item in coreNavItems"
               :key="item.path"
               :to="item.path"
-              class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs transition-colors"
+              class="admin-menu-link group relative flex items-center justify-between overflow-hidden px-3.5 py-2.5 rounded-2xl text-xs transition-all duration-200 ease-out"
+              :title="item.label"
               :class="[
                 route.path === item.path
-                  ? 'bg-[#536124] text-white shadow-xs font-bold hover:bg-[#434F1D] hover:text-white'
-                  : 'text-[#576449] hover:bg-[#EBF7E5] hover:text-[#2D3B1E] font-semibold'
+                  ? 'bg-[#536124] text-white shadow-md shadow-[#536124]/10 font-bold hover:bg-[#434F1D] hover:text-white'
+                  : 'text-[#576449] font-semibold hover:translate-x-0.5 hover:border-[#DDE6D2] hover:bg-[#EBF7E5] hover:text-[#2D3B1E] hover:shadow-sm'
               ]"
               @click="isSidebarOpen = false"
             >
               <div class="flex items-center gap-3">
-                <component :is="item.icon" class="w-4 h-4" />
+                <span
+                  v-if="route.path !== item.path"
+                  class="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r-full bg-[#536124] opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+                ></span>
+                <component
+                  :is="item.icon"
+                  class="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
+                />
                 <span>{{ item.label }}</span>
               </div>
               <span
                 v-if="item.path === '/admin/customers' ? customerCount !== null : item.badge"
-                class="px-2 py-0.5 rounded-full text-[9px] font-bold"
+                class="px-2 py-0.5 rounded-full text-[9px] font-bold transition-transform duration-200 group-hover:scale-105"
                 :class="route.path === item.path ? 'bg-white/20 text-white' : 'bg-[#EBF7E5] text-[#536124]'"
               >
                 {{ item.path === '/admin/customers' ? customerCount?.toLocaleString('vi-VN') : item.badge }}
@@ -564,21 +569,29 @@ async function handleAdminLogout() {
               v-for="item in aiNavItems"
               :key="item.path"
               :to="item.path"
-              class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs transition-colors"
+              class="admin-menu-link group relative flex items-center justify-between overflow-hidden px-3.5 py-2.5 rounded-2xl text-xs transition-all duration-200 ease-out"
+              :title="item.label"
               :class="[
                 route.path === item.path
-                  ? 'bg-[#536124] text-white shadow-xs font-bold hover:bg-[#434F1D] hover:text-white'
-                  : 'text-[#576449] hover:bg-[#EBF7E5] hover:text-[#2D3B1E] font-semibold'
+                  ? 'bg-[#536124] text-white shadow-md shadow-[#536124]/10 font-bold hover:bg-[#434F1D] hover:text-white'
+                  : 'text-[#576449] font-semibold hover:translate-x-0.5 hover:border-[#DDE6D2] hover:bg-[#EBF7E5] hover:text-[#2D3B1E] hover:shadow-sm'
               ]"
               @click="isSidebarOpen = false"
             >
               <div class="flex items-center gap-3">
-                <component :is="item.icon" class="w-4 h-4" />
+                <span
+                  v-if="route.path !== item.path"
+                  class="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r-full bg-[#536124] opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+                ></span>
+                <component
+                  :is="item.icon"
+                  class="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
+                />
                 <span>{{ item.label }}</span>
               </div>
               <span
                 v-if="item.badge"
-                class="px-2 py-0.5 rounded-full text-[9px] font-bold"
+                class="px-2 py-0.5 rounded-full text-[9px] font-bold transition-transform duration-200 group-hover:scale-105"
                 :class="route.path === item.path ? 'bg-white/20 text-white' : 'bg-[#EBF7E5] text-[#536124]'"
               >
                 {{ item.badge }}
@@ -837,7 +850,6 @@ async function handleAdminLogout() {
                 <ChevronRight class="h-3.5 w-3.5" />
               </button>
             </template>
-
             <template v-else-if="dashboardPeriod === 'month'">
               <Calendar class="ml-1 h-3.5 w-3.5 shrink-0 text-[#536124]" />
               <input
@@ -1134,3 +1146,32 @@ async function handleAdminLogout() {
     <NutriBotWidget />
   </div>
 </template>
+
+<style scoped>
+.admin-menu-link {
+  border: 1px solid transparent;
+  will-change: transform, background-color, box-shadow;
+}
+
+.admin-menu-link:not(.router-link-active):hover,
+.admin-menu-link:not(.router-link-active):focus-visible {
+  transform: translateX(4px);
+  border-color: #ccd8bc;
+  background: #e3f0dc;
+  color: #2d3b1e;
+  box-shadow: 0 5px 14px rgba(83, 97, 36, 0.12);
+}
+
+.admin-menu-link.router-link-active:hover,
+.admin-menu-link.router-link-active:focus-visible {
+  background: #434f1d;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(83, 97, 36, 0.24);
+  transform: translateX(2px);
+}
+
+.admin-menu-link:focus-visible {
+  outline: 2px solid #536124;
+  outline-offset: 2px;
+}
+</style>

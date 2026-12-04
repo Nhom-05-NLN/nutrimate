@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
+import type { ObjectDirective } from 'vue';
 import { defaultAdvancedFilters, nutritionBounds, nutritionSliders } from '../utils/catalogSliderFilters';
 import { useProductStore } from '../stores/productStore';
 import ProductCard from '../components/catalog/ProductCard.vue';
@@ -10,6 +11,7 @@ import { Search, SlidersHorizontal, X, ChevronDown, Leaf } from 'lucide-vue-next
 const productStore = useProductStore();
 
 const isFilterModalOpen = ref(false);
+const productResultsElement = ref<HTMLElement | null>(null);
 
 const searchInput = ref(productStore.filter.search || '');
 const selectedCategories = computed(() => productStore.filter.categories?.length
@@ -28,10 +30,74 @@ const sortBy = ref<'popular' | 'price-asc' | 'price-desc' | 'calories-asc' | 'ra
 // Các tiêu chí lọc
 const filters = ref<AdvancedFilters>(defaultAdvancedFilters());
 
+let revealObserver: IntersectionObserver | null = null;
+const observedElements = new Set<HTMLElement>();
+
+function getRevealObserver(): IntersectionObserver | null {
+  if (revealObserver) return revealObserver;
+  if (!('IntersectionObserver' in window)) return null;
+
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!(entry.target instanceof HTMLElement) || !entry.isIntersecting) continue;
+        entry.target.classList.add('is-visible');
+        revealObserver?.unobserve(entry.target);
+        observedElements.delete(entry.target);
+      }
+
+      if (observedElements.size === 0) {
+        revealObserver?.disconnect();
+        revealObserver = null;
+      }
+    },
+    { threshold: 0.12, rootMargin: '0px 0px -4% 0px' },
+  );
+
+  return revealObserver;
+}
+
+const vCatalogReveal: ObjectDirective<HTMLElement, number> = {
+  mounted(element, binding) {
+    element.classList.add('catalog-reveal');
+    const delay = Math.min(Math.max(binding.value ?? 0, 0), 8) * 55;
+    element.style.setProperty('--catalog-reveal-delay', `${delay}ms`);
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      element.classList.add('is-visible');
+      return;
+    }
+
+    const observer = getRevealObserver();
+    if (!observer) {
+      element.classList.add('is-visible');
+      return;
+    }
+
+    observedElements.add(element);
+    observer.observe(element);
+  },
+  unmounted(element) {
+    revealObserver?.unobserve(element);
+    observedElements.delete(element);
+    if (observedElements.size === 0) {
+      revealObserver?.disconnect();
+      revealObserver = null;
+    }
+  },
+};
+
 onMounted(() => {
   syncAdvancedFilters();
   productStore.setSort('sold_desc');
   productStore.loadCategories();
+});
+
+onBeforeUnmount(() => {
+  revealObserver?.disconnect();
+  revealObserver = null;
+  observedElements.clear();
+  if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
 });
 
 const categoryTabs = computed(() => [
@@ -184,12 +250,25 @@ const paginationItems = computed(() => {
   }
   return items;
 });
+
+function changeProductPage(page: number) {
+  const previousPage = productStore.currentPage;
+  productStore.setPage(page);
+  if (previousPage === productStore.currentPage) return;
+
+  const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? 'auto'
+    : 'smooth';
+  void nextTick(() => {
+    productResultsElement.value?.scrollIntoView({ behavior, block: 'start' });
+  });
+}
 </script>
 
 <template>
-  <div class="max-w-329 mx-auto px-4 sm:px-8 py-10 space-y-8">
+  <div class="home-catalog max-w-329 mx-auto px-4 sm:px-8 py-10 space-y-8">
     <!-- Main Title -->
-    <div>
+    <div v-catalog-reveal>
       <h1 class="font-heading text-3xl sm:text-4xl font-black text-[#2D3B1E]">
         Thực phẩm dinh dưỡng &amp; Ăn kiêng
       </h1>
@@ -197,7 +276,7 @@ const paginationItems = computed(() => {
     </div>
 
     <!-- Search Bar & Controls -->
-    <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+    <div v-catalog-reveal class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
       <!-- Search input -->
       <div class="relative flex-1 max-w-xl">
         <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-nutri-text-sub" />
@@ -242,7 +321,7 @@ const paginationItems = computed(() => {
     </div>
 
     <!-- Category Tabs -->
-    <div class="flex items-center gap-3 overflow-x-auto pb-2 no-scrollbar">
+    <div v-catalog-reveal class="flex items-center gap-3 overflow-x-auto pb-2 no-scrollbar">
       <button
         v-for="cat in categoryTabs"
         :key="cat.key"
@@ -263,6 +342,7 @@ const paginationItems = computed(() => {
     <!-- Mô tả các danh mục đang chọn -->
     <div
       v-if="categoryDescriptions.length"
+      v-catalog-reveal
       class="grid grid-cols-1 gap-2"
       :class="categoryDescriptions.length > 1 ? 'md:grid-cols-2' : ''"
     >
@@ -301,7 +381,7 @@ const paginationItems = computed(() => {
     </div>
 
     <!-- Active Filter Tags Bar -->
-    <div v-if="activeFilterCount > 0" class="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-white rounded-xl border border-[#E3E8DC]">
+    <div v-if="activeFilterCount > 0" v-catalog-reveal class="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-white rounded-xl border border-[#E3E8DC]">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-xs font-semibold text-[#7A866E]">Đang lọc:</span>
         <span v-if="searchInput" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EBF1E6] text-xs font-medium text-[#3B4E24]">
@@ -337,8 +417,8 @@ const paginationItems = computed(() => {
     </div>
 
     <!-- Main Content: Product Grid -->
-    <main class="space-y-6">
-      <div class="flex items-center justify-between text-xs text-[#576449]">
+    <main ref="productResultsElement" class="scroll-mt-24 space-y-6">
+      <div v-catalog-reveal class="flex items-center justify-between text-xs text-[#576449]">
         <span class="font-semibold">
           Hiển thị {{ displayedProducts.length }} trên tổng số {{ productStore.totalProducts }} sản phẩm
         </span>
@@ -364,11 +444,14 @@ const paginationItems = computed(() => {
       <p v-else-if="productStore.error" role="alert" class="py-8 text-center text-sm text-rose-600">{{ productStore.error }}</p>
       <!-- Products Grid -->
       <div v-else-if="displayedProducts.length > 0" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-        <ProductCard
-          v-for="prod in displayedProducts"
+        <div
+          v-for="(prod, index) in displayedProducts"
           :key="prod.id"
-          :product="prod"
-        />
+          v-catalog-reveal="index"
+          class="min-w-0"
+        >
+          <ProductCard :product="prod" class="h-full" />
+        </div>
       </div>
 
       <!-- Empty State -->
@@ -379,7 +462,7 @@ const paginationItems = computed(() => {
       </div>
 
       <!-- Dynamic Pagination Controls -->
-      <div v-if="productStore.totalPages > 1" class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[#E3E8DC]">
+      <div v-if="productStore.totalPages > 1" v-catalog-reveal class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[#E3E8DC]">
         <span class="text-xs font-medium text-[#7A866E]">
           Hiển thị {{ startItem }} - {{ endItem }} trong số {{ productStore.totalProducts }} kết quả
         </span>
@@ -389,7 +472,7 @@ const paginationItems = computed(() => {
           <button
             type="button"
             :disabled="productStore.currentPage <= 1"
-            @click="productStore.prevPage()"
+            @click="changeProductPage(productStore.currentPage - 1)"
             class="w-9 h-9 rounded-xl border border-[#CCD7BC] flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#FAF9F5] text-[#7A866E] cursor-pointer"
           >
             &lt;
@@ -401,7 +484,7 @@ const paginationItems = computed(() => {
           <button
             v-else
             type="button"
-            @click="productStore.setPage(page)"
+            @click="changeProductPage(page)"
             :aria-label="`Trang ${page}`"
             :aria-current="page === productStore.currentPage ? 'page' : undefined"
             class="w-9 h-9 rounded-xl font-bold text-xs flex items-center justify-center transition-all cursor-pointer"
@@ -415,7 +498,7 @@ const paginationItems = computed(() => {
           <button
             type="button"
             :disabled="productStore.currentPage >= productStore.totalPages"
-            @click="productStore.nextPage()"
+            @click="changeProductPage(productStore.currentPage + 1)"
             class="w-9 h-9 rounded-xl border border-[#CCD7BC] flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#FAF9F5] text-[#7A866E] cursor-pointer"
           >
             &gt;
@@ -432,3 +515,27 @@ const paginationItems = computed(() => {
     />
   </div>
 </template>
+
+<style scoped>
+.home-catalog :deep(.catalog-reveal) {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 550ms ease var(--catalog-reveal-delay, 0ms),
+    transform 550ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--catalog-reveal-delay, 0ms);
+}
+
+.home-catalog :deep(.catalog-reveal.is-visible) {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-catalog :deep(.catalog-reveal),
+  .home-catalog :deep(.catalog-reveal.is-visible) {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+</style>

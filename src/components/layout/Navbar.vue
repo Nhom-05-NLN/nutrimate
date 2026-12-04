@@ -85,6 +85,16 @@ function saveRecentSearch(query: string) {
   }
 }
 
+function clearRecentSearches() {
+  recentSearches.value = [];
+
+  try {
+    window.localStorage.removeItem(recentSearchesStorageKey);
+  } catch (error: unknown) {
+    console.warn('[Navbar] Không thể xóa lịch sử tìm kiếm:', error);
+  }
+}
+
 function handleSearchInput() {
   if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
   searchError.value = '';
@@ -246,11 +256,14 @@ onBeforeUnmount(() => {
               <p v-if="searchInput.trim() && !isSearching && !searchError && searchResults.length === 0" class="px-4 py-3 text-xs text-[#7A866E]">
                 Chưa tìm thấy sản phẩm phù hợp.
               </p>
-              <div v-if="recentSearches.length" class="border-t border-[#F0F3EC] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider text-[#7A866E]">
-                Tìm gần đây
+              <div v-if="recentSearches.length" class="flex items-center justify-between border-t border-[#F0F3EC] px-3.5 py-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#7A866E]">Tìm gần đây</span>
+                <button type="button" class="text-[10px] font-semibold text-[#6B7A3A] hover:text-[#3B4E24]" @mousedown.prevent @click="clearRecentSearches">
+                  Xóa tất cả
+                </button>
               </div>
               <button
-                v-for="(query, index) in recentSearches"
+                v-for="(query, index) in recentSearches.slice(0, 5)"
                 :key="`${query}-${index}`"
                 type="button"
                 role="option"
@@ -316,6 +329,7 @@ onBeforeUnmount(() => {
             type="button"
             @click="cartStore.openCart()"
             class="navbar-icon-button relative flex h-11 w-11 items-center justify-center rounded-full text-[#242424]"
+            data-cart-target="header"
             title="Xem giỏ hàng của bạn"
             aria-label="Giỏ hàng"
           >
@@ -537,8 +551,13 @@ onBeforeUnmount(() => {
             </template>
 
             <template v-if="recentSearches.length">
-              <p class="border-t border-[#F0F3EC] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider text-[#7A866E]">Tìm gần đây</p>
-              <button v-for="(query, index) in recentSearches" :key="`${query}-${index}`" type="button" class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-[#576449] hover:bg-[#F5F7F1]" @mousedown.prevent @click="selectRecentSearch(query)">
+              <div class="flex items-center justify-between border-t border-[#F0F3EC] px-3.5 py-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#7A866E]">Tìm gần đây</span>
+                <button type="button" class="text-[10px] font-semibold text-[#6B7A3A] hover:text-[#3B4E24]" @mousedown.prevent @click="clearRecentSearches">
+                  Xóa tất cả
+                </button>
+              </div>
+              <button v-for="(query, index) in recentSearches.slice(0, 5)" :key="`${query}-${index}`" type="button" class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-[#576449] hover:bg-[#F5F7F1]" @mousedown.prevent @click="selectRecentSearch(query)">
                 <Clock3 class="h-3.5 w-3.5 shrink-0 text-[#8E966D]" />
                 <span class="truncate">{{ query }}</span>
               </button>

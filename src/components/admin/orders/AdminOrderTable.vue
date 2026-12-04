@@ -93,7 +93,16 @@ function getStatusBadge(status: OrderStatus) {
         </tr>
       </thead>
 
-      <tbody v-if="orders.length === 0" class="text-center">
+      <tbody v-if="isLoading" aria-label="Đang tải đơn hàng">
+        <tr v-for="row in 5" :key="row" class="border-b border-[#F0F3EC]">
+          <td v-for="column in 7" :key="column" class="px-4 py-5">
+            <div class="h-3 rounded-full bg-[#EDF1E8] animate-pulse" :class="column === 3 ? 'w-36' : 'w-24'"></div>
+            <div v-if="column === 1 || column === 2 || column === 4" class="mt-2 h-2.5 w-16 rounded-full bg-[#F3F5F0] animate-pulse"></div>
+          </td>
+        </tr>
+      </tbody>
+
+      <tbody v-else-if="orders.length === 0" class="text-center">
         <tr>
           <td colspan="7" class="py-12 text-[#7A866E]">
             <div class="flex flex-col items-center justify-center space-y-2">

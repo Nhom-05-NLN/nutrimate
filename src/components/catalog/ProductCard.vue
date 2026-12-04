@@ -19,8 +19,59 @@ function formatVnd(amount: number): string {
 // Kiểm tra tình trạng tồn kho
 const isInStock = computed(() => (props.product.stock ?? 0) > 0);
 
-function handleAddToCart() {
+function animateProductToCart(button: HTMLButtonElement) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const image = button.closest('.product-card')?.querySelector<HTMLImageElement>('.product-image');
+  const cartTarget = document.querySelector<HTMLElement>('[data-cart-target="header"]');
+  if (!image || !cartTarget || typeof image.animate !== 'function') return;
+
+  const imageRect = image.getBoundingClientRect();
+  const cartRect = cartTarget.getBoundingClientRect();
+  const flyingImage = image.cloneNode() as HTMLImageElement;
+  const startX = imageRect.left + imageRect.width / 2;
+  const startY = imageRect.top + imageRect.height / 2;
+  const endX = cartRect.left + cartRect.width / 2;
+  const endY = cartRect.top + cartRect.height / 2;
+
+  Object.assign(flyingImage.style, {
+    position: 'fixed',
+    left: `${imageRect.left}px`,
+    top: `${imageRect.top}px`,
+    width: `${imageRect.width}px`,
+    height: `${imageRect.height}px`,
+    objectFit: 'cover',
+    borderRadius: '12px',
+    pointerEvents: 'none',
+    zIndex: '9999',
+    transformOrigin: 'center center',
+    boxShadow: '0 8px 18px rgb(45 59 30 / 18%)',
+  });
+  flyingImage.setAttribute('aria-hidden', 'true');
+  document.body.append(flyingImage);
+
+  const animation = flyingImage.animate(
+    [
+      { transform: 'translate(0, 0) scale(0.32)', opacity: 0.82 },
+      {
+        transform: `translate(${endX - startX}px, ${endY - startY}px) scale(0.08)`,
+        opacity: 0.3,
+      },
+    ],
+    { duration: 520, easing: 'cubic-bezier(0.22, 0.75, 0.25, 1)', fill: 'forwards' },
+  );
+  animation.onfinish = () => flyingImage.remove();
+
+  cartTarget.querySelector('svg')?.animate(
+    [{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }],
+    { duration: 320, easing: 'ease-out' },
+  );
+}
+
+function handleAddToCart(event: MouseEvent) {
   if (!isInStock.value) return;
+  const button = event.currentTarget;
+  if (button instanceof HTMLButtonElement) animateProductToCart(button);
   cartStore.addItem(props.product, 1);
 }
 
@@ -40,7 +91,7 @@ function goToDetail() {
         :src="product.image"
         :alt="product.name"
         loading="lazy"
-        class="w-full h-full object-cover"
+        class="product-image w-full h-full object-cover"
       />
     </div>
 
@@ -107,11 +158,11 @@ function goToDetail() {
           type="button"
           :disabled="!isInStock"
           @click.stop="handleAddToCart"
-          class="w-10 h-10 rounded-xl bg-[#4D6A34] hover:bg-[#3B4E24] active:bg-[#2D3B1E] text-white flex items-center justify-center transition-all shadow-xs cursor-pointer disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed disabled:shadow-none"
+          class="add-to-cart-button group w-10 h-10 rounded-xl bg-[#4D6A34] text-white flex items-center justify-center shadow-xs cursor-pointer disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed disabled:shadow-none"
           :title="!isInStock ? 'Sản phẩm tạm hết hàng' : 'Thêm vào giỏ'"
           :aria-label="!isInStock ? 'Sản phẩm tạm hết hàng' : 'Thêm vào giỏ'"
         >
-          <ShoppingBag class="w-4.5 h-4.5" />
+          <ShoppingBag class="add-to-cart-icon w-4.5 h-4.5" />
         </button>
       </div>
     </div>
@@ -126,14 +177,47 @@ function goToDetail() {
 
 .product-card:hover,
 .product-card:focus-within {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
   border-color: #6b7a3a;
-  box-shadow: 0 14px 28px rgb(45 59 30 / 22%);
+  box-shadow: 0 10px 22px rgb(45 59 30 / 14%);
+}
+
+.add-to-cart-button {
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    scale 160ms ease,
+    translate 160ms ease;
+}
+
+.add-to-cart-button:not(:disabled):hover {
+  background-color: #3b4e24;
+  box-shadow: 0 5px 12px rgb(59 78 36 / 22%);
+  scale: 1.04;
+  translate: 0 -1px;
+}
+
+.add-to-cart-button:not(:disabled):active {
+  background-color: #2d3b1e;
+  scale: 0.98;
+  translate: 0 0;
+}
+
+.add-to-cart-button:focus-visible {
+  outline: 2px solid #6b7a3a;
+  outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .product-card {
+  .product-card,
+  .add-to-cart-button {
     transition: none;
   }
+
+  .add-to-cart-button:not(:disabled):hover {
+    scale: 1;
+    translate: 0 0;
+  }
+
 }
 </style>

@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS users (
     weight_kg NUMERIC(5, 1),
     age INT,
     gender VARCHAR(10) CHECK (gender IN ('male', 'female', 'other')),
-    activity_level VARCHAR(20) DEFAULT 'moderate',
+    activity_level VARCHAR(20),
     daily_calorie_target INT DEFAULT 1800,
     daily_protein_target INT DEFAULT 110,
     daily_carb_target INT DEFAULT 120,
@@ -40,6 +40,10 @@ COMMENT ON TABLE users IS 'Lưu tài khoản, thông tin cá nhân và các mụ
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avt_url TEXT;
 ALTER TABLE users ALTER COLUMN avt_url TYPE TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS diet_preferences JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS activity_level VARCHAR(20);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS nutrition_goal VARCHAR(20);
+ALTER TABLE users ALTER COLUMN activity_level DROP DEFAULT;
+ALTER TABLE users ALTER COLUMN nutrition_goal DROP DEFAULT;
 
 -- 2. Bảng định danh khách hàng, liên kết một-một với tài khoản người dùng.
 CREATE TABLE IF NOT EXISTS customers (
@@ -89,6 +93,9 @@ CREATE TABLE IF NOT EXISTS addresses (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE addresses ADD COLUMN IF NOT EXISTS id INT;
+ALTER TABLE addresses ADD COLUMN IF NOT EXISTS customer_id INT REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE addresses ADD COLUMN IF NOT EXISTS user_id INT REFERENCES users(id) ON DELETE CASCADE;
 
 CREATE TABLE IF NOT EXISTS health_profiles (
     health_profile_id SERIAL PRIMARY KEY,
@@ -102,8 +109,8 @@ CREATE TABLE IF NOT EXISTS health_profiles (
     weight_kg NUMERIC(5, 1) DEFAULT 65.0,
     weight NUMERIC(5, 1) DEFAULT 65.0,
     bmi NUMERIC(4, 1) DEFAULT 22.5,
-    activity_level VARCHAR(30) DEFAULT 'moderate',
-    nutrition_goal VARCHAR(50) DEFAULT 'maintain',
+    activity_level VARCHAR(30),
+    nutrition_goal VARCHAR(50),
     daily_calorie_target INT DEFAULT 1800,
     calories_target NUMERIC(6, 1) DEFAULT 1800,
     protein_target NUMERIC(6, 1) DEFAULT 110,
@@ -112,6 +119,11 @@ CREATE TABLE IF NOT EXISTS health_profiles (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE health_profiles ADD COLUMN IF NOT EXISTS id INT;
+ALTER TABLE health_profiles ADD COLUMN IF NOT EXISTS customer_id INT UNIQUE REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE health_profiles ADD COLUMN IF NOT EXISTS user_id INT REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE health_profiles ALTER COLUMN activity_level DROP DEFAULT;
+ALTER TABLE health_profiles ALTER COLUMN nutrition_goal DROP DEFAULT;
 COMMENT ON TABLE health_profiles IS 'Lưu hồ sơ sức khỏe, chỉ số cơ thể và mục tiêu calo của khách hàng.';
 
 -- ================================================================
@@ -124,6 +136,12 @@ CREATE TABLE IF NOT EXISTS categories (
     status BOOLEAN NOT NULL DEFAULT TRUE
 );
 ALTER TABLE categories ADD COLUMN IF NOT EXISTS status BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS id INT;
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS slug VARCHAR(100);
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS diet_type VARCHAR(50);
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS icon VARCHAR(50);
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS sort_order INT DEFAULT 0;
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS code VARCHAR(50);
 COMMENT ON TABLE categories IS 'Lưu danh mục sản phẩm và loại chế độ ăn tương ứng.';
 
 CREATE TABLE IF NOT EXISTS products (
@@ -143,6 +161,22 @@ CREATE TABLE IF NOT EXISTS products (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE products ADD COLUMN IF NOT EXISTS unit VARCHAR(50) NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS package_size VARCHAR(100) NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS usage_instruction TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS status BOOLEAN NOT NULL DEFAULT TRUE;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'products'::regclass
+          AND contype = 'u'
+          AND conname = 'products_code_key'
+    ) THEN
+        ALTER TABLE products ADD CONSTRAINT products_code_key UNIQUE (code);
+    END IF;
+END
+$$;
 
 CREATE TABLE IF NOT EXISTS nutrition_facts (
     nutrition_fact_id SERIAL PRIMARY KEY,
@@ -182,6 +216,9 @@ CREATE TABLE IF NOT EXISTS carts (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE carts ADD COLUMN IF NOT EXISTS id INT;
+ALTER TABLE carts ADD COLUMN IF NOT EXISTS customer_id INT REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE carts ADD COLUMN IF NOT EXISTS user_id INT REFERENCES users(id) ON DELETE CASCADE;
 
 CREATE TABLE IF NOT EXISTS cart_items (
     cartitem_id SERIAL PRIMARY KEY,
@@ -228,6 +265,10 @@ CREATE TABLE IF NOT EXISTS orders (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS id INT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id INT REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS user_id INT REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS order_date TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
 
 CREATE TABLE IF NOT EXISTS order_items (
     order_item_id SERIAL PRIMARY KEY,
@@ -244,6 +285,7 @@ CREATE TABLE IF NOT EXISTS order_items (
     is_ai_recommended BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS id INT;
 COMMENT ON TABLE orders IS 'Lưu thông tin đơn hàng, khách nhận hàng, thanh toán và trạng thái giao hàng.';
 COMMENT ON TABLE order_items IS 'Lưu các sản phẩm, số lượng và giá trị dinh dưỡng tại thời điểm đặt hàng.';
 
@@ -259,6 +301,7 @@ CREATE TABLE IF NOT EXISTS payments (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS id INT;
 
 CREATE TABLE IF NOT EXISTS vouchers (
     voucher_id SERIAL PRIMARY KEY,
@@ -325,7 +368,7 @@ CREATE TABLE IF NOT EXISTS diary_entries (
     fat DOUBLE PRECISION NOT NULL DEFAULT 0,
     sugar DOUBLE PRECISION NOT NULL DEFAULT 0
 );
-COMMENT ON TABLE nutrition_logs IS 'Ghi nhận thực phẩm và lượng dinh dưỡng người dùng tiêu thụ theo ngày.';
+COMMENT ON TABLE diary_entries IS 'Ghi nhận thực phẩm và lượng dinh dưỡng người dùng tiêu thụ theo ngày.';
 ALTER TABLE diary_entries ADD COLUMN IF NOT EXISTS food_name VARCHAR(200);
 
 -- 10. Bảng nhật ký lượng nước uống.

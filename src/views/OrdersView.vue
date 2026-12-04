@@ -407,9 +407,36 @@ async function handleCancelOrder(order: Order) {
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
       <!-- Cột Trái: Danh sách đơn hàng (OrderCard component - CN_22) -->
       <div class="lg:col-span-8 space-y-6">
+        <div
+          v-if="isLoading"
+          class="space-y-6"
+          role="status"
+          aria-label="Đang tải đơn hàng"
+        >
+          <div
+            v-for="row in 3"
+            :key="row"
+            class="rounded-3xl border border-[#E3E8DC] bg-white p-6 shadow-2xs"
+          >
+            <div class="flex items-start justify-between gap-4">
+              <div class="w-full space-y-3">
+                <div class="h-4 w-36 animate-pulse rounded-full bg-[#EDF1E8]"></div>
+                <div class="h-3 w-24 animate-pulse rounded-full bg-[#F3F5F0]"></div>
+              </div>
+              <div class="h-7 w-24 animate-pulse rounded-full bg-[#EDF1E8]"></div>
+            </div>
+            <div class="mt-6 space-y-3">
+              <div class="h-3 w-3/4 animate-pulse rounded-full bg-[#F3F5F0]"></div>
+              <div class="h-3 w-1/2 animate-pulse rounded-full bg-[#F3F5F0]"></div>
+            </div>
+            <div class="mt-6 h-10 w-32 animate-pulse rounded-xl bg-[#EDF1E8]"></div>
+          </div>
+          <span class="sr-only">Đang tải danh sách đơn hàng...</span>
+        </div>
+
         <!-- Empty State nếu không có đơn nào khớp bộ lọc -->
         <div
-          v-if="filteredOrders.length === 0"
+          v-else-if="filteredOrders.length === 0"
           class="p-16 text-center bg-white rounded-3xl border border-[#E3E8DC] space-y-4 shadow-2xs"
         >
           <div class="w-16 h-16 rounded-full bg-[#FAF9F5] text-[#7A866E] flex items-center justify-center mx-auto border border-[#E8ECE2]">
@@ -429,24 +456,37 @@ async function handleCancelOrder(order: Order) {
         </div>
 
         <!-- Render danh sách thẻ đơn hàng (CN_22) -->
-        <OrderCard
-          v-for="order in filteredOrders"
-          :key="order.id"
-          :order="order"
-          :is-selected-for-tracking="selectedOrderForTracking?.id === order.id"
-          @track-order="handleSelectForTracking"
-          @view-detail="handleOpenDetail"
-          @reorder="handleReorder"
-          @pay-now="handlePayNow"
-          @cancel-order="handleCancelOrder"
-          @review="openReview"
-        />
+        <template v-else>
+          <OrderCard
+            v-for="order in filteredOrders"
+            :key="order.id"
+            :order="order"
+            :is-selected-for-tracking="selectedOrderForTracking?.id === order.id"
+            @track-order="handleSelectForTracking"
+            @view-detail="handleOpenDetail"
+            @reorder="handleReorder"
+            @pay-now="handlePayNow"
+            @cancel-order="handleCancelOrder"
+            @review="openReview"
+          />
+        </template>
       </div>
 
       <!-- Cột Phải: Widget Theo Dõi Vận Chuyển Trực Tiếp (OrderTrackingTimeline - CN_23) -->
       <aside class="lg:col-span-4 sticky top-24">
+        <div
+          v-if="isLoading"
+          class="space-y-4 rounded-3xl border border-[#E3E8DC] bg-white p-7 shadow-2xs"
+          role="status"
+          aria-label="Đang tải trạng thái đơn hàng"
+        >
+          <div class="h-4 w-36 animate-pulse rounded-full bg-[#EDF1E8]"></div>
+          <div class="h-3 w-full animate-pulse rounded-full bg-[#F3F5F0]"></div>
+          <div class="h-3 w-2/3 animate-pulse rounded-full bg-[#F3F5F0]"></div>
+          <div class="mt-6 h-24 animate-pulse rounded-2xl bg-[#F3F5F0]"></div>
+        </div>
         <OrderTrackingTimeline
-          v-if="selectedOrderForTracking"
+          v-else-if="selectedOrderForTracking"
           :order="selectedOrderForTracking"
         />
 
