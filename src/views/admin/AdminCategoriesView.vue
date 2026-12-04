@@ -14,8 +14,7 @@ import {
 import { useToastStore } from '../../stores/toastStore';
 import type { AdminCategoryRecord as AdminCategoryItem } from '../../types';
 import { fetchAdminCategories, saveAdminCategory, deleteAdminCategory } from '../../services/api';
-import AdminCategoryCreateModal from '../../components/admin/AdminCategoryCreateModal.vue';
-import AdminCategoryEditModal from '../../components/admin/AdminCategoryEditModal.vue';
+import AdminCategoryFormModal from '../../components/admin/AdminCategoryFormModal.vue';
 import AdminCategoryDeleteModal from '../../components/admin/AdminCategoryDeleteModal.vue';
 import AdminCategoryDetailModal, { type AdminCategoryItemWithCount } from '../../components/admin/AdminCategoryDetailModal.vue';
 import AdminPagination from '../../components/admin/AdminPagination.vue';
@@ -80,49 +79,34 @@ function resetFilters() {
 // -------------------------------------------------------------
 // 1. MODAL THÊM DANH MỤC MỚI
 // -------------------------------------------------------------
-const isCreateModalOpen = ref(false);
+const isFormModalOpen = ref(false);
+const categoryToEdit = ref<AdminCategoryItem | null>(null);
 
 function openCreateModal() {
-  isCreateModalOpen.value = true;
+  categoryToEdit.value = null;
+  isFormModalOpen.value = true;
 }
-
-async function handleCreateSubmit(payload: { name: string; description: string; status: boolean }) {
-  if (saving.value) return;
-  saving.value = true;
-  try {
-    await saveAdminCategory(payload);
-    isCreateModalOpen.value = false;
-    toastStore.show('Thêm danh mục thành công!', 'success', payload.name);
-    await loadCategories();
-  } catch (error) { toastStore.show(error instanceof Error ? error.message : 'Không thể lưu danh mục.', 'error'); }
-  finally { saving.value = false; }
-}
-
-// -------------------------------------------------------------
-// 2. MODAL CHỈNH SỬA DANH MỤC
-// -------------------------------------------------------------
-const isEditModalOpen = ref(false);
-const categoryToEdit = ref<AdminCategoryItem | null>(null);
 
 function openEditModal(category: AdminCategoryItem) {
   categoryToEdit.value = category;
-  isEditModalOpen.value = true;
+  isFormModalOpen.value = true;
 }
 
-async function handleEditSubmit(payload: { name: string; description: string; status: boolean }) {
-  if (!categoryToEdit.value || saving.value) return;
+async function handleFormSubmit(payload: { name: string; description: string; status: boolean }) {
+  if (saving.value) return;
+  const category = categoryToEdit.value;
   saving.value = true;
   try {
-    await saveAdminCategory(payload, categoryToEdit.value.id);
-    isEditModalOpen.value = false;
-    toastStore.show('Cập nhật danh mục thành công!', 'success', payload.name);
+    await saveAdminCategory(payload, category?.id);
+    isFormModalOpen.value = false;
+    toastStore.show(category ? 'Cập nhật danh mục thành công!' : 'Thêm danh mục thành công!', 'success', payload.name);
     await loadCategories();
   } catch (error) { toastStore.show(error instanceof Error ? error.message : 'Không thể lưu danh mục.', 'error'); }
   finally { saving.value = false; }
 }
 
 // -------------------------------------------------------------
-// 3. MODAL XÁC NHẬN XÓA DANH MỤC
+// 2. MODAL XÁC NHẬN XÓA DANH MỤC
 // -------------------------------------------------------------
 const isDeleteModalOpen = ref(false);
 const categoryToDelete = ref<AdminCategoryItemWithCount | null>(null);
@@ -348,21 +332,14 @@ function openDetailModal(category: AdminCategoryItemWithCount) {
       />
     </div>
 
-    <!-- 1. MODAL THÊM DANH MỤC MỚI -->
-    <AdminCategoryCreateModal
-      v-model="isCreateModalOpen"
-      :existing-categories="categories"
-      :saving="saving"
-      @submit="handleCreateSubmit"
-    />
-
-    <!-- 2. MODAL CHỈNH SỬA DANH MỤC -->
-    <AdminCategoryEditModal
-      v-model="isEditModalOpen"
+    <!-- 1. MODAL THÊM / CHỈNH SỬA DANH MỤC -->
+    <AdminCategoryFormModal
+      v-model="isFormModalOpen"
+      :mode="categoryToEdit ? 'edit' : 'create'"
       :category="categoryToEdit"
       :existing-categories="categories"
       :saving="saving"
-      @submit="handleEditSubmit"
+      @submit="handleFormSubmit"
     />
 
     <!-- 3. MODAL XÁC NHẬN XÓA DANH MỤC -->

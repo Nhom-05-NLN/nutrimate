@@ -293,9 +293,6 @@ onBeforeUnmount(() => {
               {{ formErrors.sku }}
             </span>
             <button v-if="mode === 'create' && formErrors.sku" type="button" @click="loadSku" :disabled="skuLoading" class="text-xs text-[#536124] underline mt-1">Thử lại</button>
-            <p v-if="mode === 'create'" class="mt-1 text-xs text-[#7A866E]">
-              Mã dự kiến; mã chính thức được cấp khi lưu và có thể thay đổi nếu thêm đồng thời.
-            </p>
           </div>
 
           <div>
