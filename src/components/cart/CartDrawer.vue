@@ -3,6 +3,7 @@ import { useRouter } from 'vue-router';
 import { useCartStore, getCartItemKey } from '../../stores/cartStore';
 import { useAuthStore } from '../../stores/authStore';
 import { useToastStore } from '../../stores/toastStore';
+import { formatVnd } from '../../utils/formatters';
 import CartItemRow from './CartItemRow.vue';
 import {
   X,
@@ -17,10 +18,6 @@ const router = useRouter();
 const cartStore = useCartStore();
 const authStore = useAuthStore();
 const toastStore = useToastStore();
-
-function formatVnd(amount: number): string {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
-}
 
 function handleGoToCart() {
   cartStore.closeCart();
@@ -87,7 +84,7 @@ function handleProceedCheckout() {
           <Flame class="w-5 h-5 text-amber-300 shrink-0" />
           <div>
             <span class="text-[10px] text-[#A6B299] block uppercase font-bold tracking-wider">Tổng Năng Lượng</span>
-            <span class="font-heading text-base font-extrabold text-white">{{ cartStore.totalCalories }} kcal</span>
+            <span class="font-heading text-base font-extrabold text-white tabular-nums">{{ cartStore.totalCalories }} kcal</span>
           </div>
         </div>
 
@@ -97,7 +94,7 @@ function handleProceedCheckout() {
           <Dumbbell class="w-5 h-5 text-emerald-400 shrink-0" />
           <div>
             <span class="text-[10px] text-[#A6B299] block uppercase font-bold tracking-wider">Tổng Đạm</span>
-            <span class="font-heading text-base font-extrabold text-white">{{ cartStore.totalProtein }}g</span>
+            <span class="font-heading text-base font-extrabold text-white tabular-nums">{{ cartStore.totalProtein }}g</span>
           </div>
         </div>
       </div>
@@ -140,7 +137,7 @@ function handleProceedCheckout() {
       <div v-if="cartStore.items.length > 0" class="p-5 bg-white border-t border-[#E8ECE2] space-y-3 shadow-xs">
         <div class="flex items-baseline justify-between text-sm">
           <span class="font-semibold text-[#576449]">Tổng tạm tính:</span>
-          <span class="font-heading text-xl font-black text-[#242424]">
+          <span class="font-heading text-xl font-black text-[#242424] tabular-nums">
             {{ formatVnd(cartStore.totalAmount) }}
           </span>
         </div>
