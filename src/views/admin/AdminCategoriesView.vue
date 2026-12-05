@@ -212,7 +212,7 @@ function openDetailModal(category: AdminCategoryItemWithCount) {
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Tìm theo mã danh mục, tên, mô tả..."
+            placeholder="Tìm theo mã danh mục, tên,..."
             class="w-full pl-10 pr-4 py-2 rounded-xl border border-[#CCD7BC] bg-[#FAF9F5] text-xs text-[#2D3B1E] placeholder:text-stone-400 focus:outline-hidden focus:border-[#536124] transition-colors"
           />
         </div>

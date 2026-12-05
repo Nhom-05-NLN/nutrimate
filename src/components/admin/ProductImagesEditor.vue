@@ -13,12 +13,13 @@ const uploading = ref(false);
 const error = ref('');
 const imageUrl = ref('');
 const dragging = ref(false);
+const MAX_IMAGES = 4;
 
 async function upload(files: File[]) {
   if (props.disabled || uploading.value || !files.length) return;
   error.value = '';
-  if (props.modelValue.length + files.length > 20) {
-    error.value = 'Mỗi sản phẩm có tối đa 20 ảnh.';
+  if (props.modelValue.length + files.length > MAX_IMAGES) {
+    error.value = `Mỗi sản phẩm có tối đa ${MAX_IMAGES} ảnh.`;
     return;
   }
   uploading.value = true;
@@ -67,7 +68,8 @@ function addUrl() {
   const url = imageUrl.value.trim();
   try {
     if (!['http:', 'https:'].includes(new URL(url).protocol) || url.length > 2000) throw new Error();
-    if (props.modelValue.length >= 20) { error.value = 'Mỗi sản phẩm có tối đa 20 ảnh.'; return; }
+    if (props.modelValue.includes(url)) { imageUrl.value = ''; return; }
+    if (props.modelValue.length >= MAX_IMAGES) { error.value = `Mỗi sản phẩm có tối đa ${MAX_IMAGES} ảnh.`; return; }
     emit('update:modelValue', [...new Set([...props.modelValue, url])]);
     imageUrl.value = '';
   } catch { error.value = 'Nhập đường dẫn ảnh HTTP hoặc HTTPS hợp lệ.'; }
@@ -76,7 +78,7 @@ function addUrl() {
 
 <template>
   <div class="space-y-3">
-    <p class="font-bold text-[#2D3B1E]">Hình ảnh sản phẩm ({{ modelValue.length }}/20)</p>
+    <p class="font-bold text-[#2D3B1E]">Hình ảnh sản phẩm ({{ modelValue.length }}/{{ MAX_IMAGES }})</p>
     <div v-if="modelValue.length" class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[min(36dvh,22rem)] overflow-y-auto overscroll-contain pr-1">
       <div v-for="(url, index) in modelValue" :key="url" class="rounded-xl border border-[#DEE5D4] bg-[#FAF9F5] overflow-hidden">
         <img :src="url" :alt="`Ảnh sản phẩm ${index + 1}`" class="w-full aspect-square object-cover" />
@@ -90,7 +92,7 @@ function addUrl() {
         </div>
       </div>
     </div>
-    <button type="button" :disabled="disabled || uploading || modelValue.length >= 20" @click="input?.click()"
+    <button type="button" :disabled="disabled || uploading || modelValue.length >= MAX_IMAGES" @click="input?.click()"
       @dragover.prevent="dragging = true" @dragleave.prevent="dragging = false" @drop.prevent="drop"
       class="w-full border-2 border-dashed rounded-2xl p-5 text-center text-[#536124] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
       :class="dragging ? 'border-[#536124] bg-[#EBF1E6]' : 'border-[#DEE5D4] bg-[#FAF9F5]'">
@@ -104,7 +106,7 @@ function addUrl() {
       <p class="font-semibold">Hoặc thêm bằng đường dẫn ảnh</p>
       <div class="flex gap-2 mt-2">
         <input v-model="imageUrl" :disabled="disabled || uploading" type="url" placeholder="https://..." class="min-w-0 flex-1 border border-[#DEE5D4] rounded-xl px-3 py-2" @keydown.enter.prevent="addUrl" />
-        <button type="button" :disabled="disabled || uploading" @click="addUrl" class="px-3 py-2 rounded-xl bg-[#EBF1E6] text-[#536124] cursor-pointer">Thêm ảnh</button>
+        <button type="button" :disabled="disabled || uploading || modelValue.length >= MAX_IMAGES" @click="addUrl" class="px-3 py-2 rounded-xl bg-[#EBF1E6] text-[#536124] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">Thêm ảnh</button>
       </div>
     </div>
     <p v-if="error" role="alert" class="text-xs text-rose-600 whitespace-pre-line">{{ error }}</p>
