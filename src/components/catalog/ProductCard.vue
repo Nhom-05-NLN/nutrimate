@@ -104,7 +104,7 @@ function goToDetail() {
         </span>
         <div class="flex items-center gap-1 font-bold text-[#2D3B1E] shrink-0">
           <Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-          <span>{{ product.rating ?? 5.0 }}</span>
+          <span>{{Number((product.rating ?? 0).toFixed(1))}}</span>
           <span class="text-[#7A866E] font-medium text-[11px]">({{ product.reviewCount ?? 0 }})</span>
         </div>
       </div>
