@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
 import { useCartStore } from '../stores/cartStore';
 import { useToastStore } from '../stores/toastStore';
-import { fetchProductById, fetchRelatedProducts, fetchProductReviews, type ProductReview } from '../services/api';
+import { fetchProductById, fetchRelatedProducts, fetchProductReviews, deleteProductReview, type ProductReview } from '../services/api';
 import { Product } from '../types';
 import { DEFAULT_USER_AVATAR } from '../constants/avatar';
 import {
@@ -19,6 +19,7 @@ import {
   Check,
   ArrowLeft,
   AlertCircle,
+  Trash2,
 } from 'lucide-vue-next';
 
 const route = useRoute();
@@ -54,6 +55,8 @@ const activeImageIndex = ref(0);
 const reviewsList = ref<ProductReview[]>([]);
 const reviewsLoading = ref(false);
 const reviewsError = ref('');
+const deletingReviewId = ref('');
+const reviewPendingDelete = ref<ProductReview | null>(null);
 
 async function loadReviews(productId: string) {
   reviewsLoading.value = true;
@@ -68,6 +71,31 @@ async function loadReviews(productId: string) {
     }
   } finally {
     if (String(route.params.id) === productId) reviewsLoading.value = false;
+  }
+}
+
+function askDeleteMyReview(review: ProductReview) {
+  if (!authStore.currentUser || review.userId !== authStore.currentUser.id || deletingReviewId.value) return;
+  reviewPendingDelete.value = review;
+}
+
+async function removeMyReview() {
+  const review = reviewPendingDelete.value;
+  if (!review) return;
+  const productId = String(route.params.id);
+  if (!authStore.currentUser || review.userId !== authStore.currentUser.id || deletingReviewId.value) return;
+  deletingReviewId.value = review.id;
+  try {
+    await deleteProductReview(productId, review.id);
+    reviewsList.value = reviewsList.value.filter(item => item.id !== review.id);
+    reviewPendingDelete.value = null;
+    const updatedProduct = await fetchProductById(productId);
+    if (String(route.params.id) === productId && updatedProduct) loadedProduct.value = updatedProduct;
+    toastStore.show('Đã xóa đánh giá của bạn.', 'success');
+  } catch (error) {
+    toastStore.show(error instanceof Error ? error.message : 'Không thể xóa đánh giá.', 'error');
+  } finally {
+    deletingReviewId.value = '';
   }
 }
 
@@ -621,13 +649,26 @@ watch(
                       </div>
                     </div>
 
-                    <div class="flex text-[#E8A020]">
-                      <Star
-                        v-for="i in 5"
-                        :key="i"
-                        class="w-3.5 h-3.5"
-                        :class="i <= rev.rating ? 'fill-[#E8A020] text-[#E8A020]' : 'text-stone-300'"
-                      />
+                    <div class="flex items-center gap-3">
+                      <div class="flex text-[#E8A020]">
+                        <Star
+                          v-for="i in 5"
+                          :key="i"
+                          class="w-3.5 h-3.5"
+                          :class="i <= rev.rating ? 'fill-[#E8A020] text-[#E8A020]' : 'text-stone-300'"
+                        />
+                      </div>
+                      <button
+                        v-if="authStore.currentUser && rev.userId === authStore.currentUser.id"
+                        type="button"
+                        :disabled="!!deletingReviewId"
+                        @click="askDeleteMyReview(rev)"
+                        class="inline-flex items-center justify-center rounded-lg p-2 text-rose-600 hover:bg-rose-50 disabled:cursor-wait disabled:opacity-50"
+                        aria-label="Xóa đánh giá của bạn"
+                        title="Xóa đánh giá"
+                      >
+                        <Trash2 class="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
 
@@ -785,6 +826,47 @@ watch(
       </div>
     </div>
 
+    <Teleport to="body">
+      <div
+        v-if="reviewPendingDelete"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+        @click.self="!deletingReviewId && (reviewPendingDelete = null)"
+      >
+        <section
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="delete-review-title"
+          aria-describedby="delete-review-description"
+          class="w-full max-w-sm rounded-2xl border border-[#E3E8DC] bg-white p-5 shadow-2xl"
+        >
+          <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+            <Trash2 class="h-4 w-4" />
+          </div>
+          <h2 id="delete-review-title" class="font-heading text-base font-bold text-[#2D3B1E]">Xóa đánh giá?</h2>
+          <p id="delete-review-description" class="mt-1.5 text-xs text-[#7A866E]">
+            Đánh giá của bạn sẽ bị xóa khỏi sản phẩm này. Bạn có chắc muốn tiếp tục?
+          </p>
+          <div class="mt-5 flex justify-end gap-2.5">
+            <button
+              type="button"
+              :disabled="!!deletingReviewId"
+              @click="reviewPendingDelete = null"
+              class="rounded-xl border border-[#CCD7BC] px-3.5 py-1.5 text-xs font-semibold text-[#536124] hover:bg-[#FAF9F5] disabled:opacity-50"
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              :disabled="!!deletingReviewId"
+              @click="removeMyReview"
+              class="rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:cursor-wait disabled:opacity-50"
+            >
+              {{ deletingReviewId ? 'Đang xóa...' : 'Xóa đánh giá' }}
+            </button>
+          </div>
+        </section>
+      </div>
+    </Teleport>
   </div>
 </template>
 

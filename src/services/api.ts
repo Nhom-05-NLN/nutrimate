@@ -50,6 +50,7 @@ export async function deleteAdminCategory(id: string) {
 
 export interface ProductReview {
   id: string;
+  userId: string | null;
   author: string;
   avatarUrl: string | null;
   rating: number;
@@ -67,6 +68,13 @@ export async function postProductReview(productId: string, payload: { rating: nu
   return fetchJson<ApiResponse<{ id: string }>>(`/products/${encodeURIComponent(productId)}/reviews`, {
     method: 'POST', body: JSON.stringify(payload),
   });
+}
+
+export async function deleteProductReview(productId: string, reviewId: string) {
+  return fetchJson<ApiResponse<{ deleted: boolean }>>(
+    `/products/${encodeURIComponent(productId)}/reviews/${encodeURIComponent(reviewId)}`,
+    { method: 'DELETE' },
+  );
 }
 
 export interface AdminProductsData {
