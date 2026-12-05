@@ -3,16 +3,13 @@ import { computed, onMounted, ref } from 'vue';
 import { ShoppingBag } from 'lucide-vue-next';
 import { fetchProducts } from '../../services/api';
 import { useCartStore } from '../../stores/cartStore';
+import { formatPackageLabel, formatVnd } from '../../utils/formatters';
 import type { Product } from '../../types';
 
 const cartStore = useCartStore();
 const products = ref<Product[]>([]);
 const isLoading = ref(true);
 const loadError = ref('');
-
-function formatVnd(amount: number): string {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
-}
 
 const suggestedProducts = computed(() => {
   const cartIds = new Set(cartStore.items.map((item) => item.product.id));
@@ -38,9 +35,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="pt-12 border-t border-[#E3E8DC]">
-    <div class="flex items-center justify-between mb-6">
-      <h3 class="font-heading text-2xl font-black text-[#242424]">
+  <div class="pt-10 sm:pt-12 border-t border-[#E3E8DC]">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <h3 class="font-heading text-xl sm:text-2xl font-black text-[#242424]">
         Món ăn kèm gợi ý cho bữa ăn của bạn
       </h3>
       <RouterLink to="/catalog" class="text-sm font-bold text-[#4D6A34] hover:underline shrink-0">
@@ -58,11 +55,11 @@ onMounted(async () => {
       Hiện chưa có thêm món gợi ý mới ngoài giỏ hàng của bạn.
     </p>
 
-    <div v-else class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+    <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
       <div
         v-for="prod in suggestedProducts"
         :key="prod.id"
-        class="p-6 rounded-3xl bg-white border border-[#E3E8DC] hover:border-[#4D6A34] transition-all space-y-4 flex flex-col justify-between shadow-2xs"
+        class="p-5 sm:p-6 rounded-3xl bg-white border border-[#E3E8DC] hover:border-[#4D6A34] transition-all space-y-4 flex flex-col justify-between shadow-2xs"
       >
         <div class="space-y-3.5">
           <RouterLink :to="`/product/${prod.id}`" class="block relative rounded-2xl overflow-hidden aspect-16/10 bg-[#FAF9F5]">
@@ -75,16 +72,19 @@ onMounted(async () => {
             </span>
           </RouterLink>
 
-          <div>
+          <div class="space-y-1">
             <RouterLink :to="`/product/${prod.id}`" class="block hover:text-[#4D6A34] transition-colors">
-              <h4 class="font-heading text-base font-bold text-[#242424] line-clamp-1">{{ prod.name }}</h4>
+              <h4 class="font-heading text-base font-bold text-[#242424] leading-snug wrap-break-word">{{ prod.name }}</h4>
             </RouterLink>
-            <p class="text-xs text-[#7A866E] line-clamp-1 mt-1">{{ prod.description || prod.categoryName }}</p>
+            <p v-if="formatPackageLabel(prod.unit, prod.package_size)" class="text-xs text-[#7A866E]">
+              Quy cách: <strong class="font-semibold text-[#576449]">{{ formatPackageLabel(prod.unit, prod.package_size) }}</strong>
+            </p>
+            <p class="text-xs text-[#7A866E] leading-relaxed line-clamp-2">{{ prod.description || prod.categoryName }}</p>
           </div>
         </div>
 
         <div class="pt-4 border-t border-[#F0F3EC] flex items-center justify-between gap-3">
-          <div>
+          <div class="tabular-nums">
             <span class="font-heading font-black text-base text-[#242424] block">{{ formatVnd(prod.price) }}</span>
             <span class="text-xs font-semibold text-[#4D6A34]">
               {{ prod.nutrition?.protein ?? 0 }}g Đạm · {{ prod.nutrition?.calories ?? 0 }} kcal
