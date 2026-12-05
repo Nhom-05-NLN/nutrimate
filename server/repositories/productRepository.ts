@@ -188,7 +188,10 @@ export async function findProducts(
       }
 
       if (filter.search && filter.search.trim() !== '') {
-        conditions.push(`(LOWER(name) LIKE $${paramIdx} OR LOWER(description) LIKE $${paramIdx})`);
+        conditions.push(`(
+          LOWER(COALESCE(name, '')) LIKE $${paramIdx}
+          OR LOWER(COALESCE(category_name, '')) LIKE $${paramIdx}
+        )`);
         values.push(`%${filter.search.trim().toLowerCase()}%`);
         paramIdx++;
       }
@@ -250,7 +253,8 @@ export async function findProducts(
 
   if (filter.search && filter.search.trim() !== '') {
     const q = filter.search.toLowerCase().trim();
-    list = list.filter((p) => p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q));
+    list = list.filter((p) => p.name.toLowerCase().includes(q)
+      || p.categoryName.toLowerCase().includes(q));
   }
 
   if (filter.maxCalories && filter.maxCalories > 0) {

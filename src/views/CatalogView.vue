@@ -11,6 +11,7 @@ import { Search, SlidersHorizontal, X, ChevronDown, Leaf } from 'lucide-vue-next
 const productStore = useProductStore();
 
 const isFilterModalOpen = ref(false);
+const isSearchPending = ref(false);
 const productResultsElement = ref<HTMLElement | null>(null);
 
 const searchInput = ref(productStore.filter.search || '');
@@ -141,9 +142,12 @@ function handleSearchInput() {
   if (searchDebounceTimer) {
     clearTimeout(searchDebounceTimer);
   }
+  isSearchPending.value = true;
 
   searchDebounceTimer = setTimeout(() => {
-    productStore.setSearch(searchInput.value.trim());
+    const query = searchInput.value.trim();
+    if (query !== productStore.filter.search) productStore.setSearch(query);
+    isSearchPending.value = false;
   }, 300);
 }
 
@@ -151,7 +155,9 @@ function applySearch() {
   if (searchDebounceTimer) {
     clearTimeout(searchDebounceTimer);
   }
-  productStore.setSearch(searchInput.value.trim());
+  isSearchPending.value = false;
+  const query = searchInput.value.trim();
+  if (query !== productStore.filter.search) productStore.setSearch(query);
 }
 
 function clearSearch() {
@@ -159,7 +165,8 @@ function clearSearch() {
   if (searchDebounceTimer) {
     clearTimeout(searchDebounceTimer);
   }
-  productStore.setSearch('');
+  isSearchPending.value = false;
+  if (productStore.filter.search) productStore.setSearch('');
 }
 
 function handleCategoryChange(cat: string) {
@@ -188,18 +195,6 @@ const displayedProducts = computed(() => {
   let list = productStore.products;
   if (!list || list.length === 0) {
     return [];
-  }
-
-  // Tìm kiếm thời gian thực (Real-time search)
-  if (searchInput.value.trim()) {
-    const q = searchInput.value.trim().toLowerCase();
-    list = list.filter(
-      (p) => 
-        p.name.toLowerCase().includes(q) ||
-        p.categoryName?.toLowerCase().includes(q) ||
-        p.description?.toLowerCase().includes(q) ||
-        p.ingredients?.some((ing) => ing.toLowerCase().includes(q))
-    );
   }
 
   // Lọc sản phẩm theo các tiêu chí
@@ -425,7 +420,7 @@ function changeProductPage(page: number) {
       </div>
 
       <!-- Skeleton Loading State -->
-      <div v-if="productStore.isLoading" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      <div v-if="productStore.isLoading || isSearchPending" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
         <div
           v-for="i in 8"
           :key="i"
