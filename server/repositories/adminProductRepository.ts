@@ -116,18 +116,31 @@ async function lockSkuAllocation(client: PoolClient) {
 }
 
 export async function getNextProductSku(executeQuery = queryPostgres): Promise<string> {
-  const result = await executeQuery<{ sku: string }>(`
-    SELECT 'NM-PRD-' || LPAD(n::text,4,'0') AS sku FROM generate_series(1,9999) n
-    WHERE NOT EXISTS (SELECT 1 FROM products WHERE UPPER(code)='NM-PRD-' || LPAD(n::text,4,'0'))
-    ORDER BY n LIMIT 1
+  const result = await executeQuery<{ next_number: number }>(`
+    SELECT GREATEST(
+      COALESCE((SELECT MAX(SUBSTRING(code FROM 8)::int) FROM products WHERE code ~ '^NM-PRD-[0-9]{4}$'), 0),
+      (SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM product_sku_sequence)
+    ) + 1 AS next_number
   `);
-  if (!result.rows[0]) throw new ProductInputError('Không còn mã SKU trống trong phạm vi 0001–9999.',409);
-  return result.rows[0].sku;
+  const nextNumber = Number(result.rows[0]?.next_number);
+  if (!Number.isInteger(nextNumber) || nextNumber > 9999) {
+    throw new ProductInputError('Không còn mã SKU trống trong phạm vi 0001–9999.',409);
+  }
+  return `NM-PRD-${String(nextNumber).padStart(4, '0')}`;
 }
 
 export async function generateProductSku(client: PoolClient): Promise<string> {
   await lockSkuAllocation(client);
-  return getNextProductSku(client.query.bind(client));
+  while (true) {
+    const result = await client.query<{ next_number: number }>("SELECT nextval('product_sku_sequence') AS next_number");
+    const nextNumber = Number(result.rows[0]?.next_number);
+    if (!Number.isInteger(nextNumber) || nextNumber > 9999) {
+      throw new ProductInputError('Không còn mã SKU trống trong phạm vi 0001–9999.',409);
+    }
+    const sku = `NM-PRD-${String(nextNumber).padStart(4, '0')}`;
+    const existing = await client.query('SELECT 1 FROM products WHERE UPPER(code)=$1 LIMIT 1', [sku]);
+    if (!existing.rows.length) return sku;
+  }
 }
 
 export async function writeProduct(client: PoolClient, data: ProductInput, id?: string) {

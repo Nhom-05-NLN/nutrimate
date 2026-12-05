@@ -579,7 +579,8 @@ BEGIN
   END IF;
 END $$;
 
-DROP SEQUENCE IF EXISTS product_sku_sequence;
+CREATE SEQUENCE IF NOT EXISTS product_sku_sequence AS INTEGER MINVALUE 1 MAXVALUE 10000 NO CYCLE;
+ALTER SEQUENCE product_sku_sequence MAXVALUE 10000 NO CYCLE;
 
 
 
@@ -601,7 +602,41 @@ END $$;
 ALTER TABLE categories ALTER COLUMN code SET NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS categories_code_unique ON categories(code);
 
--- Code previews read existing products/categories; final codes are allocated when saving.
+CREATE SEQUENCE IF NOT EXISTS category_code_sequence AS INTEGER MINVALUE 1 MAXVALUE 1000 NO CYCLE;
+ALTER SEQUENCE category_code_sequence MAXVALUE 1000 NO CYCLE;
+
+-- Keep the sequence at the highest surviving code and never move it backwards on reruns.
+DO $$
+DECLARE
+  product_high_water INTEGER;
+  product_last_value BIGINT;
+  product_is_called BOOLEAN;
+  category_high_water INTEGER;
+  category_last_value BIGINT;
+  category_is_called BOOLEAN;
+BEGIN
+  SELECT COALESCE(MAX(SUBSTRING(code FROM 8)::INTEGER), 0)
+    INTO product_high_water FROM products WHERE code ~ '^NM-PRD-[0-9]{4}$';
+  SELECT last_value, is_called INTO product_last_value, product_is_called FROM product_sku_sequence;
+  product_high_water := GREATEST(product_high_water, CASE WHEN product_is_called THEN product_last_value ELSE 0 END);
+  IF product_high_water = 0 THEN
+    PERFORM setval('product_sku_sequence', 1, FALSE);
+  ELSE
+    PERFORM setval('product_sku_sequence', product_high_water, TRUE);
+  END IF;
+
+  SELECT COALESCE(MAX(SUBSTRING(code FROM 5)::INTEGER), 0)
+    INTO category_high_water FROM categories WHERE code ~ '^CAT-[0-9]{3}$';
+  SELECT last_value, is_called INTO category_last_value, category_is_called FROM category_code_sequence;
+  category_high_water := GREATEST(category_high_water, CASE WHEN category_is_called THEN category_last_value ELSE 0 END);
+  IF category_high_water = 0 THEN
+    PERFORM setval('category_code_sequence', 1, FALSE);
+  ELSE
+    PERFORM setval('category_code_sequence', category_high_water, TRUE);
+  END IF;
+END $$;
+
+-- Code previews read the high-water mark; allocation happens when a create request is saved.
 CREATE UNIQUE INDEX IF NOT EXISTS products_code_unique ON products (UPPER(code));
 DROP TABLE IF EXISTS product_sku_reservations;
 DROP TABLE IF EXISTS category_code_allocations;

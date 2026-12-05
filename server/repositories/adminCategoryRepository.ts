@@ -63,16 +63,29 @@ async function lockCategoryCodes(client: PoolClient) {
 }
 
 export async function getNextCategoryCode(executeQuery = queryPostgres): Promise<string> {
-  const result = await executeQuery<{code:string}>(`
-    SELECT 'CAT-' || LPAD(n::text,3,'0') AS code FROM generate_series(1,999) n
-    WHERE NOT EXISTS (SELECT 1 FROM categories WHERE code='CAT-' || LPAD(n::text,3,'0'))
-    ORDER BY n LIMIT 1
+  const result = await executeQuery<{next_number:number}>(`
+    SELECT GREATEST(
+      COALESCE((SELECT MAX(SUBSTRING(code FROM 5)::int) FROM categories WHERE code ~ '^CAT-[0-9]{3}$'), 0),
+      (SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM category_code_sequence)
+    ) + 1 AS next_number
   `);
-  if (!result.rows[0]) throw new CategoryInputError('Không còn mã danh mục trong phạm vi CAT-001 đến CAT-999.',409);
-  return result.rows[0].code;
+  const nextNumber = Number(result.rows[0]?.next_number);
+  if (!Number.isInteger(nextNumber) || nextNumber > 999) {
+    throw new CategoryInputError('Không còn mã danh mục trong phạm vi CAT-001 đến CAT-999.',409);
+  }
+  return `CAT-${String(nextNumber).padStart(3, '0')}`;
 }
 
 async function nextCategoryCode(client: PoolClient): Promise<string> {
   await lockCategoryCodes(client);
-  return getNextCategoryCode(client.query.bind(client));
+  while (true) {
+    const result = await client.query<{next_number:number}>("SELECT nextval('category_code_sequence') AS next_number");
+    const nextNumber = Number(result.rows[0]?.next_number);
+    if (!Number.isInteger(nextNumber) || nextNumber > 999) {
+      throw new CategoryInputError('Không còn mã danh mục trong phạm vi CAT-001 đến CAT-999.',409);
+    }
+    const code = `CAT-${String(nextNumber).padStart(3, '0')}`;
+    const existing = await client.query('SELECT 1 FROM categories WHERE code=$1 LIMIT 1', [code]);
+    if (!existing.rows.length) return code;
+  }
 }
