@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { insertProductReview, listProductReviews } from '../repositories/productReviewRepository.js';
+import { deleteProductReview, insertProductReview, listProductReviews } from '../repositories/productReviewRepository.js';
 import type { AuthLocals } from '../middleware/authMiddleware.js';
 
 export async function getReviews(req: Request<{ id: string }>, res: Response) {
@@ -7,6 +7,19 @@ export async function getReviews(req: Request<{ id: string }>, res: Response) {
     res.json({ success: true, data: await listProductReviews(req.params.id) });
   } catch {
     res.status(503).json({ success: false, message: 'Không thể tải đánh giá từ cơ sở dữ liệu.' });
+  }
+}
+
+export async function removeReview(req: Request<{ id: string; reviewId: string }>, res: Response<unknown, AuthLocals>) {
+  try {
+    const deleted = await deleteProductReview(req.params.id, req.params.reviewId, res.locals.auth.sub);
+    if (!deleted) {
+      res.status(404).json({ success: false, message: 'Không tìm thấy đánh giá của bạn cho sản phẩm này.' });
+      return;
+    }
+    res.json({ success: true, data: { deleted: true } });
+  } catch {
+    res.status(503).json({ success: false, message: 'Không thể xóa đánh giá. Vui lòng thử lại.' });
   }
 }
 
