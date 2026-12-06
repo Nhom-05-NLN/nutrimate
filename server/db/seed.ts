@@ -1,5 +1,6 @@
 import { getPool } from './index.js';
 import { INITIAL_CATEGORIES, INITIAL_PRODUCTS, INITIAL_ORDERS, INITIAL_CHAT_KNOWLEDGE, INITIAL_VOUCHERS } from './seedData.js';
+import { seedProductReviews } from './seedReviews.js';
 
 
 export async function seedDatabase(): Promise<void> {
@@ -721,6 +722,10 @@ export async function seedDatabase(): Promise<void> {
         [usageCustomerId, dateValue, 1500 + usageIndex * 250]
       );
     }
+
+    // 6.3 Seed Đánh giá & Số sao sản phẩm mẫu
+    console.log('[Seed] 6.3. Khởi tạo đánh giá và số sao sản phẩm...');
+    await seedProductReviews(client);
 
     // 7. Seed Chatbot Knowledge
     console.log('[Seed] 7. Khởi tạo cơ sở tri thức tư vấn AI NutriBot (M4)...');
