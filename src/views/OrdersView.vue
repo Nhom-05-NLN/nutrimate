@@ -80,42 +80,25 @@ function applyTrackingSelection() {
 }
 
 async function loadUserOrders() {
+  if (!authStore.currentUser) {
+    orders.value = [];
+    isLoading.value = false;
+    applyTrackingSelection();
+    return;
+  }
+
   isLoading.value = true;
   try {
     const data = await fetchOrders(authStore.accessToken);
-    // Nếu chưa đăng nhập, không hiển thị đơn của người khác
-    if (!authStore.currentUser) {
-      orders.value = [];
-      return;
-    }
-
     const currentUserId = String(authStore.currentUser.id);
-    const currentUserPhone = authStore.currentUser.phone ? authStore.currentUser.phone.replace(/[^0-9]/g, '') : '';
-    const currentUserEmail = authStore.currentUser.email ? authStore.currentUser.email.trim().toLowerCase() : '';
 
-    // Lọc chặt chẽ đơn hàng thuộc đúng tài khoản đang đăng nhập
-    const userOrders = (data || []).filter((o) => {
-      if (o.userId !== undefined && o.userId !== null && String(o.userId) === currentUserId) {
-        return true;
-      }
-      if (o.customerId !== undefined && o.customerId !== null && String(o.customerId) === currentUserId) {
-        return true;
-      }
-      if (currentUserPhone.length >= 9 && o.customer?.phone) {
-        const orderPhone = o.customer.phone.replace(/[^0-9]/g, '');
-        if (orderPhone === currentUserPhone) {
-          return true;
-        }
-      }
-      if (currentUserEmail.length > 0 && o.customer?.email) {
-        if (o.customer.email.trim().toLowerCase() === currentUserEmail) {
-          return true;
-        }
-      }
-      return false;
+    // Chỉ hiển thị đơn hàng thuộc đúng userId / customerId của tài khoản đang đăng nhập
+    orders.value = (data || []).filter((o) => {
+      return (
+        (o.userId !== undefined && o.userId !== null && String(o.userId) === currentUserId) ||
+        (o.customerId !== undefined && o.customerId !== null && String(o.customerId) === currentUserId)
+      );
     });
-
-    orders.value = userOrders;
   } catch {
     orders.value = [];
   } finally {

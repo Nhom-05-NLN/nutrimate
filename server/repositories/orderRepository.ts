@@ -75,6 +75,7 @@ export async function findChatOrderByCode(
          AND account.role = 'customer'
          AND order_row.user_id IS NULL
          AND order_row.customer_id IS NULL
+         AND COALESCE(order_row.created_at, order_row.order_date) >= account.created_at
          AND LENGTH(BTRIM(COALESCE(order_row.customer_phone, order_row.receiver_phone, ''))) > 0
          AND (
            LENGTH(BTRIM(COALESCE(order_row.customer_email, order_row.receiver_email, ''))) > 0
@@ -196,14 +197,6 @@ export async function getOrdersByUser(userId: number | null): Promise<Order[]> {
           FROM orders
           WHERE user_id = $1
              OR customer_id = $1
-             OR (
-               customer_phone IS NOT NULL
-               AND REGEXP_REPLACE(customer_phone, '[^0-9]', '', 'g') = (SELECT REGEXP_REPLACE(phone, '[^0-9]', '', 'g') FROM users WHERE id = $1)
-             )
-             OR (
-               customer_email IS NOT NULL
-               AND LOWER(BTRIM(customer_email)) = (SELECT LOWER(BTRIM(email)) FROM users WHERE id = $1)
-             )
           ORDER BY created_at DESC, id DESC
         `;
       const params = isAdmin ? [] : [userId];
@@ -276,8 +269,11 @@ export async function getOrdersByUser(userId: number | null): Promise<Order[]> {
     }
   }
 
-  if (!userId) return [];
-  return memoryOrders;
+  if (!userId || isDbConnected()) return [];
+  const targetUserId = String(userId);
+  return memoryOrders.filter(
+    (o) => String(o.userId ?? '') === targetUserId || String(o.customerId ?? '') === targetUserId,
+  );
 }
 
 export async function hasPriorOrder(identifier: string): Promise<boolean> {
