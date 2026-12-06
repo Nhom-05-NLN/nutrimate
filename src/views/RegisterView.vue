@@ -257,8 +257,8 @@ async function handleRegister() {
                 @click="showPassword = !showPassword"
                 class="ml-2 rounded-lg p-1.5 text-[#8C9882] transition hover:bg-[#F1F4EB] hover:text-[#536124]"
               >
-                <EyeOff v-if="showPassword" class="w-4.5 h-4.5" />
-                <Eye v-else class="w-4.5 h-4.5" />
+                <Eye v-if="showPassword" class="w-4.5 h-4.5" />
+                <EyeOff v-else class="w-4.5 h-4.5" />
               </button>
             </div>
           </div>
@@ -288,8 +288,8 @@ async function handleRegister() {
                 @click="showConfirmPassword = !showConfirmPassword"
                 class="ml-2 rounded-lg p-1.5 text-[#8C9882] transition hover:bg-[#F1F4EB] hover:text-[#536124]"
               >
-                <EyeOff v-if="showConfirmPassword" class="w-4.5 h-4.5" />
-                <Eye v-else class="w-4.5 h-4.5" />
+                <Eye v-if="showConfirmPassword" class="w-4.5 h-4.5" />
+                <EyeOff v-else class="w-4.5 h-4.5" />
               </button>
             </div>
           </div>
