@@ -17,12 +17,40 @@ import {
   AlertTriangle,
 } from 'lucide-vue-next';
 
+type OrderTabKey = 'all' | OrderStatus;
+
+const ORDER_TABS: ReadonlyArray<{ key: OrderTabKey; label: string }> = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'pending', label: 'Chờ xác nhận' },
+  { key: 'confirmed', label: 'Đã duyệt' },
+  { key: 'packing', label: 'Đang đóng gói' },
+  { key: 'shipping', label: 'Đang giao hàng' },
+  { key: 'delivered', label: 'Giao thành công' },
+  { key: 'cancelled', label: 'Đã hủy' },
+];
+
 const authStore = useAuthStore();
 const toastStore = useToastStore();
 const orders = ref<Order[]>([]);
 const isLoading = ref<boolean>(true);
-const activeTab = ref<'all' | 'pending' | 'confirmed' | 'packing' | 'shipping' | 'delivered' | 'cancelled'>('all');
+const activeTab = ref<OrderTabKey>('all');
 const searchQuery = ref('');
+
+const statusCounts = computed<Record<OrderTabKey, number>>(() => {
+  const counts: Record<OrderTabKey, number> = {
+    all: orders.value.length,
+    pending: 0,
+    confirmed: 0,
+    packing: 0,
+    shipping: 0,
+    delivered: 0,
+    cancelled: 0,
+  };
+  for (const order of orders.value) {
+    counts[order.status] += 1;
+  }
+  return counts;
+});
 
 async function loadOrders(isManual = false) {
   isLoading.value = true;
@@ -222,79 +250,32 @@ async function handleUpdateStatus(payload: { orderId: string; status: OrderStatu
     </div>
 
     <!-- Orders Filter Tabs, Search & Table (Figma 12 / CN_24) -->
-    <div class="bg-white rounded-3xl border border-[#E3E8DC] shadow-2xs p-6 space-y-6">
-      <!-- Top Bar: Tabs & Search -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#F0F3EC] pb-4">
-        <!-- Status Tabs -->
-        <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-          <button
-            type="button"
-            @click="activeTab = 'all'"
-            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer"
-            :class="activeTab === 'all' ? 'bg-[#4D6A34] text-white shadow-2xs' : 'text-[#7A866E] hover:text-[#2D3B1E]'"
-          >
-            Tất cả ({{ orders.length }})
-          </button>
-          <button
-            type="button"
-            @click="activeTab = 'pending'"
-            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer"
-            :class="activeTab === 'pending' ? 'bg-[#4D6A34] text-white shadow-2xs' : 'text-[#7A866E] hover:text-[#2D3B1E]'"
-          >
-            Chờ xác nhận ({{ orders.filter(o => o.status === 'pending').length }})
-          </button>
-          <button
-            type="button"
-            @click="activeTab = 'confirmed'"
-            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer"
-            :class="activeTab === 'confirmed' ? 'bg-[#4D6A34] text-white shadow-2xs' : 'text-[#7A866E] hover:text-[#2D3B1E]'"
-          >
-            Đã duyệt ({{ orders.filter(o => o.status === 'confirmed').length }})
-          </button>
-          <button
-            type="button"
-            @click="activeTab = 'packing'"
-            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer"
-            :class="activeTab === 'packing' ? 'bg-[#4D6A34] text-white shadow-2xs' : 'text-[#7A866E] hover:text-[#2D3B1E]'"
-          >
-            Đang đóng gói ({{ orders.filter(o => o.status === 'packing').length }})
-          </button>
-          <button
-            type="button"
-            @click="activeTab = 'shipping'"
-            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer"
-            :class="activeTab === 'shipping' ? 'bg-[#4D6A34] text-white shadow-2xs' : 'text-[#7A866E] hover:text-[#2D3B1E]'"
-          >
-            Đang giao hàng ({{ orders.filter(o => o.status === 'shipping').length }})
-          </button>
-          <button
-            type="button"
-            @click="activeTab = 'delivered'"
-            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer"
-            :class="activeTab === 'delivered' ? 'bg-[#4D6A34] text-white shadow-2xs' : 'text-[#7A866E] hover:text-[#2D3B1E]'"
-          >
-            Giao thành công ({{ orders.filter(o => o.status === 'delivered').length }})
-          </button>
-          <button
-            type="button"
-            @click="activeTab = 'cancelled'"
-            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer"
-            :class="activeTab === 'cancelled' ? 'bg-[#4D6A34] text-white shadow-2xs' : 'text-[#7A866E] hover:text-[#2D3B1E]'"
-          >
-            Đã hủy ({{ orders.filter(o => o.status === 'cancelled').length }})
-          </button>
-        </div>
-
-        <!-- Search Input -->
-        <div class="relative w-full md:w-72">
-          <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#7A866E]" />
+    <div class="bg-white rounded-3xl border border-[#E3E8DC] shadow-2xs overflow-hidden">
+      <!-- Search Toolbar -->
+      <div class="p-5 border-b border-[#ECEFE7] flex flex-col md:flex-row items-center gap-4">
+        <div class="relative w-full md:w-80">
+          <Search class="w-4 h-4 text-[#7A866E] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
-            type="text"
             v-model="searchQuery"
+            type="text"
             placeholder="Tìm theo mã đơn, tên, SĐT..."
-            class="w-full pl-9 pr-4 py-2 rounded-xl bg-[#FAF9F5] border border-[#CCD7BC] text-xs text-[#2D3B1E] placeholder:text-[#7A866E] outline-none focus:border-[#4D6A34] transition-colors"
+            class="w-full pl-10 pr-4 py-2 rounded-xl border border-[#CCD7BC] bg-[#FAF9F5] text-xs text-[#2D3B1E] placeholder:text-stone-400 focus:outline-hidden focus:border-[#536124] transition-colors"
           />
         </div>
+      </div>
+
+      <!-- Status Tabs -->
+      <div class="px-5 py-3.5 border-b border-[#ECEFE7] flex items-center gap-2 flex-wrap">
+        <button
+          v-for="tab in ORDER_TABS"
+          :key="tab.key"
+          type="button"
+          @click="activeTab = tab.key"
+          class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer"
+          :class="activeTab === tab.key ? 'bg-[#4D6A34] text-white shadow-2xs' : 'text-[#7A866E] hover:text-[#2D3B1E]'"
+        >
+          {{ tab.label }} ({{ statusCounts[tab.key] }})
+        </button>
       </div>
 
       <!-- Admin Order Table Component (CN_24) -->

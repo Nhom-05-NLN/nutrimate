@@ -22,18 +22,41 @@ const emit = defineEmits<{
   (e: 'viewDetail', order: Order): void;
 }>();
 
-const activeDropdownId = ref<string | null>(null);
+const ORDER_PROGRESS_RANK: Partial<Record<OrderStatus, number>> = {
+  pending: 0,
+  confirmed: 1,
+  packing: 2,
+  shipping: 3,
+  delivered: 4,
+};
 
-function toggleDropdown(id: string) {
-  if (activeDropdownId.value === id) {
-    activeDropdownId.value = null;
-  } else {
-    activeDropdownId.value = id;
-  }
+const PROGRESS_ACTIONS = [
+  { status: 'confirmed' as const, label: 'Duyệt đơn', icon: CheckCircle2, colorClass: 'text-indigo-700' },
+  { status: 'packing' as const, label: 'Đang đóng gói', icon: Package, colorClass: 'text-sky-700' },
+  { status: 'shipping' as const, label: 'Chuyển sang Giao hàng', icon: Truck, colorClass: 'text-emerald-700' },
+  { status: 'delivered' as const, label: 'Giao thành công', icon: CheckCircle2, colorClass: 'text-[#4D6A34]' },
+];
+
+function isStatusLocked(status: OrderStatus): boolean {
+  return status === 'delivered' || status === 'cancelled';
 }
 
-function handleSelectStatus(orderId: string, status: OrderStatus) {
-  emit('updateStatus', { orderId, status });
+function getNextProgressActions(currentStatus: OrderStatus) {
+  if (isStatusLocked(currentStatus)) return [];
+  const currentRank = ORDER_PROGRESS_RANK[currentStatus] ?? -1;
+  return PROGRESS_ACTIONS.filter((action) => (ORDER_PROGRESS_RANK[action.status] ?? -1) > currentRank);
+}
+
+const activeDropdownId = ref<string | null>(null);
+
+function toggleDropdown(order: Order) {
+  if (isStatusLocked(order.status)) return;
+  activeDropdownId.value = activeDropdownId.value === order.id ? null : order.id;
+}
+
+function handleSelectStatus(order: Order, status: OrderStatus) {
+  if (isStatusLocked(order.status)) return;
+  emit('updateStatus', { orderId: order.id, status });
   activeDropdownId.value = null;
 }
 
@@ -212,66 +235,48 @@ function getStatusBadge(status: OrderStatus) {
             <div class="relative inline-block text-left">
               <button
                 type="button"
-                @click="toggleDropdown(order.id)"
-                class="px-3 py-1.5 rounded-xl border border-[#CCD7BC] bg-[#FAF9F5] hover:bg-[#EBF7E5] text-[#4D6A34] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs whitespace-nowrap"
+                :disabled="isStatusLocked(order.status)"
+                :title="isStatusLocked(order.status) ? 'Trạng thái đã chốt, không thể thay đổi' : 'Đổi trạng thái đơn hàng'"
+                @click="toggleDropdown(order)"
+                class="px-3 py-1.5 rounded-xl border border-[#CCD7BC] bg-[#FAF9F5] hover:bg-[#EBF7E5] text-[#4D6A34] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#FAF9F5]"
               >
-                <span>Đổi trạng thái</span>
-                <ChevronDown class="w-3.5 h-3.5 transition-transform" :class="{ 'rotate-180': activeDropdownId === order.id }" />
+                <span>{{ order.status === 'delivered' ? 'Đã hoàn tất' : order.status === 'cancelled' ? 'Đã hủy' : 'Đổi trạng thái' }}</span>
+                <ChevronDown
+                  v-if="!isStatusLocked(order.status)"
+                  class="w-3.5 h-3.5 transition-transform"
+                  :class="{ 'rotate-180': activeDropdownId === order.id }"
+                />
               </button>
 
               <!-- Backdrop đóng dropdown khi click ngoài -->
               <div
-                v-if="activeDropdownId === order.id"
+                v-if="activeDropdownId === order.id && !isStatusLocked(order.status)"
                 class="fixed inset-0 z-20 cursor-default"
                 @click="activeDropdownId = null"
               ></div>
 
               <!-- Dropdown Menu Cập Nhật Trạng Thái (CN_24) -->
               <div
-                v-if="activeDropdownId === order.id"
+                v-if="activeDropdownId === order.id && !isStatusLocked(order.status)"
                 class="absolute right-0 mt-1 w-52 rounded-2xl bg-white border border-[#E3E8DC] shadow-xl z-30 py-1.5 animate-in fade-in zoom-in-95 duration-100"
               >
                 <button
+                  v-for="action in getNextProgressActions(order.status)"
+                  :key="action.status"
                   type="button"
-                  @click="handleSelectStatus(order.id, 'confirmed')"
-                  class="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-[#F6F8F3] text-indigo-700 flex items-center gap-2 cursor-pointer"
+                  @click="handleSelectStatus(order, action.status)"
+                  class="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-[#F6F8F3] flex items-center gap-2 cursor-pointer"
+                  :class="action.colorClass"
                 >
-                  <CheckCircle2 class="w-3.5 h-3.5" />
-                  <span>Duyệt đơn</span>
-                </button>
-
-                <button
-                  type="button"
-                  @click="handleSelectStatus(order.id, 'packing')"
-                  class="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-[#F6F8F3] text-sky-700 flex items-center gap-2 cursor-pointer"
-                >
-                  <Package class="w-3.5 h-3.5" />
-                  <span>Đang đóng gói</span>
-                </button>
-
-                <button
-                  type="button"
-                  @click="handleSelectStatus(order.id, 'shipping')"
-                  class="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-[#F6F8F3] text-emerald-700 flex items-center gap-2 cursor-pointer"
-                >
-                  <Truck class="w-3.5 h-3.5" />
-                  <span>Chuyển sang Giao hàng</span>
-                </button>
-
-                <button
-                  type="button"
-                  @click="handleSelectStatus(order.id, 'delivered')"
-                  class="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-[#F6F8F3] text-[#4D6A34] flex items-center gap-2 cursor-pointer"
-                >
-                  <CheckCircle2 class="w-3.5 h-3.5" />
-                  <span>Giao thành công</span>
+                  <component :is="action.icon" class="w-3.5 h-3.5" />
+                  <span>{{ action.label }}</span>
                 </button>
 
                 <div class="my-1 border-t border-[#F0F3EC]"></div>
 
                 <button
                   type="button"
-                  @click="handleSelectStatus(order.id, 'cancelled')"
+                  @click="handleSelectStatus(order, 'cancelled')"
                   class="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer"
                 >
                   <XCircle class="w-3.5 h-3.5" />

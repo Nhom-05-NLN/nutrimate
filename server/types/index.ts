@@ -99,7 +99,7 @@ export interface UpdateVoucherPayload {
   isActive?: boolean;
 }
 
-export type OrderStatus = 'pending' | 'confirmed' | 'shipping' | 'delivered' | 'cancelled';
+export type OrderStatus = 'pending' | 'confirmed' | 'packing' | 'shipping' | 'delivered' | 'cancelled';
 export type PaymentMethod = 'cod' | 'vietqr' | 'momo';
 export type PaymentStatus = 'pending' | 'paid' | 'failed';
 
