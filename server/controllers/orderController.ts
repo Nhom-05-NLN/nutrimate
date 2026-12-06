@@ -1,23 +1,33 @@
 import { Request, Response } from 'express';
 import * as orderService from '../services/orderService.js';
-import * as authRepository from '../repositories/authRepository.js';
 import { ApiResponse, Order, CreateOrderPayload, OrderStatus, PaymentStatus } from '../types/index.js';
 import { resolveChatOwner } from '../middleware/chatIdentity.js';
+import { verifyAuthToken } from '../services/jwtService.js';
 import { ChatError } from '../types/chat.js';
+
+async function resolveOrderUserId(req: Request, res: Response): Promise<number | null> {
+  if (req.get('authorization')) {
+    const owner = await resolveChatOwner(req, res).catch(() => null);
+    if (owner?.userId) return owner.userId;
+  }
+
+  const tokenCookie = req.headers.cookie
+    ?.split(';')
+    .map((cookie) => cookie.trim())
+    .find((cookie) => cookie.startsWith('nutrimate_auth='));
+  const token = tokenCookie?.slice('nutrimate_auth='.length);
+  if (!token) return null;
+
+  const claims = verifyAuthToken(token);
+  if (!claims) return null;
+  const userId = Number(claims.sub);
+  return Number.isSafeInteger(userId) && userId > 0 ? userId : null;
+}
 
 export async function createOrder(req: Request, res: Response<ApiResponse<Order>>): Promise<void> {
   try {
     const payload = req.body as CreateOrderPayload;
-    let ownerUserId: number | null = null;
-    if (req.get('authorization')) {
-      const owner = await resolveChatOwner(req, res).catch(() => null);
-      if (owner?.userId) {
-        ownerUserId = owner.userId;
-      }
-    }
-    if (!ownerUserId && payload.customer) {
-      ownerUserId = await authRepository.findUserIdByContact(payload.customer.email, payload.customer.phone).catch(() => null);
-    }
+    const ownerUserId = await resolveOrderUserId(req, res);
     const order = await orderService.createOrder(payload, ownerUserId);
     res.status(201).json({
       success: true,
@@ -33,13 +43,7 @@ export async function createOrder(req: Request, res: Response<ApiResponse<Order>
 
 export async function getOrders(req: Request, res: Response<ApiResponse<Order[]>>): Promise<void> {
   try {
-    let ownerUserId: number | null = null;
-    if (req.get('authorization')) {
-      const owner = await resolveChatOwner(req, res).catch(() => null);
-      if (owner?.userId) {
-        ownerUserId = owner.userId;
-      }
-    }
+    const ownerUserId = await resolveOrderUserId(req, res);
     const orders = await orderService.getOrders(ownerUserId);
     res.json({
       success: true,

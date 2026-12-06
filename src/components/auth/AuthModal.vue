@@ -45,7 +45,7 @@ async function handleSubmit() {
       confirmPassword: confirmPassword.value,
       acceptedTerms: acceptedTerms.value,
     });
-    authStore.login(user);
+    authStore.login(user, user.accessToken);
     toastStore.show('Đăng ký tài khoản thành công!', 'success');
     await router.push('/profile');
   } catch (err: unknown) {
