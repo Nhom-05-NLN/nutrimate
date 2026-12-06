@@ -28,6 +28,48 @@ test('opening Guest widget bootstraps before listing/history, with no probing 40
   } finally { globalThis.fetch = original; }
 });
 
+test('asking NutriBot about an order waits for the initial chat setup and sends on the first click', async () => {
+  setActivePinia(createPinia());
+  const original = globalThis.fetch;
+  let releaseSession!: () => void;
+  const sessionGate = new Promise<void>(resolve => { releaseSession = resolve; });
+  let sentMessage = '';
+  globalThis.fetch = async (url, options) => {
+    if (String(url).endsWith('/session')) {
+      await sessionGate;
+      return ok({ kind: 'guest', created: true });
+    }
+    if (String(url).endsWith('/conversations') && options?.method === 'POST') {
+      return ok(fixtureConversation);
+    }
+    if (String(url).endsWith('/conversations')) return ok([]);
+    if (String(url).endsWith('/ask')) {
+      const body = JSON.parse(options?.body as string);
+      sentMessage = body.message;
+      return ok({
+        conversationId: fixtureConversation.id,
+        reply: 'Đơn hàng đang được kiểm tra.',
+        suggestedProducts: [],
+        messages: [
+          { id: 'user-1', role: 'user', content: body.message, requestId: body.requestId, createdAt: new Date().toISOString(), suggestedProducts: [] },
+          { id: 'bot-1', role: 'assistant', content: 'Đơn hàng đang được kiểm tra.', requestId: body.requestId, createdAt: new Date().toISOString(), suggestedProducts: [] },
+        ],
+      });
+    }
+    throw new Error(`Unexpected chat request: ${String(url)}`);
+  };
+  try {
+    const store = useChatStore();
+    const request = store.askAboutOrder('NM-123');
+    assert.equal(store.isOpen, true);
+    releaseSession();
+    await request;
+    assert.equal(sentMessage, 'NutriBot ơi, kiểm tra giúp mình tiến độ đơn hàng #NM-123 nhé!');
+    assert.equal(store.messages.at(-1)?.text, 'Đơn hàng đang được kiểm tra.');
+    assert.equal(store.isThinking, false);
+  } finally { globalThis.fetch = original; }
+});
+
 test('restoring Guest session loads its history without creating a second conversation', async () => {
   setActivePinia(createPinia());
   const original = globalThis.fetch;
