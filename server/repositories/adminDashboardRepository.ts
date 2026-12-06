@@ -235,7 +235,9 @@ export async function getAdminDashboard(
                LIMIT 1) AS main_product,
               orders.total_amount::text, orders.payment_method, orders.status
        FROM orders
-       ORDER BY orders.created_at DESC, orders.id DESC
+       ORDER BY CASE WHEN orders.created_at <= CURRENT_TIMESTAMP THEN 0 ELSE 1 END,
+                orders.created_at DESC,
+                COALESCE(orders.id, orders.order_id) DESC
        LIMIT 3`,
     ),
     pool.query<LowStockRow>(

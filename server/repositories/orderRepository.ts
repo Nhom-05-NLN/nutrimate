@@ -4,6 +4,24 @@ import { isDbConnected, queryPostgres, getPool } from '../db/index.js';
 
 let memoryOrders: Order[] = [...INITIAL_ORDERS];
 
+const ORDER_LATEST_FIRST_SQL =
+  'ORDER BY CASE WHEN created_at <= CURRENT_TIMESTAMP THEN 0 ELSE 1 END, created_at DESC, COALESCE(id, order_id) DESC';
+
+function sortOrdersLatestFirst(orders: Order[]): Order[] {
+  const nowMs = Date.now();
+  return [...orders].sort((a, b) => {
+    const timeA = new Date(a.createdAt).getTime();
+    const timeB = new Date(b.createdAt).getTime();
+    const validA = Number.isFinite(timeA);
+    const validB = Number.isFinite(timeB);
+    const futureA = validA && timeA > nowMs ? 1 : 0;
+    const futureB = validB && timeB > nowMs ? 1 : 0;
+    if (futureA !== futureB) return futureA - futureB;
+    if (validA && validB && timeA !== timeB) return timeB - timeA;
+    return Number(b.id || 0) - Number(a.id || 0);
+  });
+}
+
 export interface ChatOrderSummary {
   orderCode: string;
   createdAt: string;
@@ -187,7 +205,7 @@ export async function getOrdersByUser(userId: number | null): Promise<Order[]> {
                  status, total_amount, total_calories, total_protein, shipping_fee,
                  discount_amount, voucher_code, notes, user_id, customer_id
           FROM orders
-          ORDER BY created_at DESC, id DESC
+          ${ORDER_LATEST_FIRST_SQL}
         `
         : `
           SELECT id, order_code, created_at, customer_name, customer_phone,
@@ -197,7 +215,7 @@ export async function getOrdersByUser(userId: number | null): Promise<Order[]> {
           FROM orders
           WHERE user_id = $1
              OR customer_id = $1
-          ORDER BY created_at DESC, id DESC
+          ${ORDER_LATEST_FIRST_SQL}
         `;
       const params = isAdmin ? [] : [userId];
       const ordersResult = await queryPostgres<OrderRow>(ordersSql, params);
@@ -271,8 +289,10 @@ export async function getOrdersByUser(userId: number | null): Promise<Order[]> {
 
   if (!userId || isDbConnected()) return [];
   const targetUserId = String(userId);
-  return memoryOrders.filter(
-    (o) => String(o.userId ?? '') === targetUserId || String(o.customerId ?? '') === targetUserId,
+  return sortOrdersLatestFirst(
+    memoryOrders.filter(
+      (o) => String(o.userId ?? '') === targetUserId || String(o.customerId ?? '') === targetUserId,
+    ),
   );
 }
 
@@ -314,7 +334,7 @@ export async function getAllOrders(): Promise<Order[]> {
                status, total_amount, total_calories, total_protein, shipping_fee,
                discount_amount, voucher_code, notes, user_id, customer_id
         FROM orders
-        ORDER BY created_at DESC, id DESC
+        ${ORDER_LATEST_FIRST_SQL}
       `;
       const ordersResult = await queryPostgres<OrderRow>(ordersSql);
 
@@ -386,7 +406,7 @@ export async function getAllOrders(): Promise<Order[]> {
     }
   }
 
-  return memoryOrders;
+  return sortOrdersLatestFirst(memoryOrders);
 }
 
 export async function getOrderById(id: string): Promise<Order | null> {
@@ -483,7 +503,7 @@ export async function createOrder(order: Order, ownerUserId: number | null = nul
           CASE WHEN $1::int IS NOT NULL AND EXISTS (SELECT 1 FROM customers WHERE user_id = $1::int) THEN $1::int ELSE NULL END,
           $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
         )
-        RETURNING order_id, id
+        RETURNING order_id, id, created_at
       `;
       const orderValues = [
         ownerUserId,
@@ -507,11 +527,14 @@ export async function createOrder(order: Order, ownerUserId: number | null = nul
         order.voucherCode || null,
         order.notes || null,
       ];
-      const res = await client.query<{ id?: number; order_id?: number }>(orderSql, orderValues);
+      const res = await client.query<{ id?: number; order_id?: number; created_at?: string | Date }>(orderSql, orderValues);
       const insertedOrder = res.rows[0];
       if (insertedOrder) {
         const resolvedDbId = insertedOrder.order_id || insertedOrder.id;
         order.id = String(resolvedDbId);
+        if (insertedOrder.created_at) {
+          order.createdAt = new Date(insertedOrder.created_at).toISOString();
+        }
         await client.query('UPDATE orders SET id = order_id WHERE order_id = $1 AND id IS NULL', [resolvedDbId]);
       }
 
