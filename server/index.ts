@@ -8,6 +8,7 @@ import {
   ensureAdminPersonalFeatures,
   ensureAiRecommendedOrderItemsColumn,
   ensureDietPreferencesColumn,
+  normalizeFutureSeedOrders,
   testDbConnection,
 } from './db/index.js';
 import apiRouter from './routes/index.js';
@@ -57,6 +58,7 @@ async function bootstrap() {
     await ensureDietPreferencesColumn();
     await ensureAdminPersonalFeatures();
     await ensureAiRecommendedOrderItemsColumn();
+    await normalizeFutureSeedOrders();
   }
 
   // Mount API routes under /api

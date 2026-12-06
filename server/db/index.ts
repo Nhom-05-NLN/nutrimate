@@ -193,6 +193,35 @@ export async function ensureAiRecommendedOrderItemsColumn(): Promise<void> {
   );
 }
 
+export async function normalizeFutureSeedOrders(): Promise<void> {
+  if (!isConnected) return;
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`
+      UPDATE orders
+      SET created_at = created_at - INTERVAL '1 year',
+          order_date = order_date - INTERVAL '1 year'
+      WHERE notes = 'Dữ liệu mẫu theo lịch sử mua hàng'
+        AND created_at > CURRENT_TIMESTAMP
+    `);
+    await client.query(`
+      UPDATE payments AS p
+      SET paid_at = o.order_date
+      FROM orders AS o
+      WHERE p.order_id = o.order_id
+        AND o.notes = 'Dữ liệu mẫu theo lịch sử mua hàng'
+        AND p.paid_at > CURRENT_TIMESTAMP
+    `);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 export async function queryPostgres<T extends QueryResultRow = QueryResultRow>(
   text: string,
   params?: unknown[],

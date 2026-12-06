@@ -604,6 +604,10 @@ export async function seedDatabase(): Promise<void> {
         const subtotal = product.price * quantity;
         const total = subtotal + shippingFee;
         const orderDate = new Date(Date.UTC(year, month, day, 10, 30, 0));
+        const nowMs = Date.now();
+        while (orderDate.getTime() > nowMs) {
+          orderDate.setUTCFullYear(orderDate.getUTCFullYear() - 1);
+        }
 
         const existing = await client.query<{ order_id: number }>(
           `SELECT order_id FROM orders WHERE order_code = $1 LIMIT 1`,
