@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { Bot, CheckCircle2, ChevronDown, FilePlus2, FileText, Pencil, RotateCcw, Save, Search, Trash2, X } from 'lucide-vue-next';
 import AdminPagination from '../../components/admin/AdminPagination.vue';
+import ConfirmDeleteModal from '../../components/common/ConfirmDeleteModal.vue';
 import { ADMIN_PAGE_SIZE, clampAdminPage, paginateItems } from '../../utils/adminPagination';
 import {
   createKnowledgeEntry,
@@ -31,6 +32,9 @@ const importFileInput = ref<HTMLInputElement | null>(null);
 const isLoading = ref(false);
 const isSaving = ref(false);
 const isImporting = ref(false);
+const pendingDelete = ref<KnowledgeBaseEntry | null>(null);
+const isDeleteDialogOpen = ref(false);
+const isDeleting = ref(false);
 const importFeedback = ref<{ message: string; type: 'success' | 'error' } | null>(null);
 const isEditing = ref(false);
 const editId = ref<number | null>(null);
@@ -46,6 +50,9 @@ const form = ref<KnowledgeForm>({ ...emptyForm });
 const categories = computed(() => [...new Set(
   records.value.map((record) => record.category?.trim()).filter((category): category is string => Boolean(category)),
 )].sort((a, b) => a.localeCompare(b, 'vi')));
+const deleteDescription = computed(() => pendingDelete.value
+  ? `Bạn có chắc chắn muốn xóa tri thức "${pendingDelete.value.question}" khỏi hệ thống không?`
+  : '');
 const uncategorizedCount = computed(() => records.value.filter((record) => !record.category?.trim()).length);
 const categoryTabs = computed(() => [
   { id: 'all' as const, label: `Tất cả (${records.value.length})` },
@@ -241,18 +248,33 @@ function startEdit(item: KnowledgeBaseEntry) {
   };
 }
 
-async function handleDelete(id: number) {
-  const confirmed = window.confirm('Bạn có chắc muốn xóa tri thức này?');
-  if (!confirmed) return;
+function requestDelete(item: KnowledgeBaseEntry) {
+  pendingDelete.value = item;
+  isDeleteDialogOpen.value = true;
+}
 
+function setDeleteDialogOpen(isOpen: boolean) {
+  if (isDeleting.value && !isOpen) return;
+  isDeleteDialogOpen.value = isOpen;
+  if (!isOpen) pendingDelete.value = null;
+}
+
+async function handleDelete() {
+  const item = pendingDelete.value;
+  if (!item || isDeleting.value) return;
+  isDeleting.value = true;
   try {
-    await deleteKnowledgeEntry(id);
+    await deleteKnowledgeEntry(item.id);
+    isDeleteDialogOpen.value = false;
+    pendingDelete.value = null;
     toastStore.show('Đã xóa tri thức.', 'success');
     await loadKnowledge();
-    if (editId.value === id) resetForm();
+    if (editId.value === item.id) resetForm();
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Không thể xóa tri thức.';
     toastStore.show(message, 'error');
+  } finally {
+    isDeleting.value = false;
   }
 }
 
@@ -396,7 +418,7 @@ onMounted(() => {
                 </button>
                 <button
                   type="button"
-                  @click="handleDelete(item.id)"
+                  @click="requestDelete(item)"
                   class="inline-flex items-center gap-1 rounded-xl border border-[#E8CECD] bg-[#FFF7F7] px-2.5 py-1.5 text-xs font-bold text-[#B0514C] hover:border-[#D9B1AF]"
                 >
                   <Trash2 class="h-3.5 w-3.5" />
@@ -491,5 +513,13 @@ onMounted(() => {
         </form>
       </aside>
     </div>
+    <ConfirmDeleteModal
+      :model-value="isDeleteDialogOpen"
+      title="Xác nhận xóa tri thức"
+      :description="deleteDescription"
+      :saving="isDeleting"
+      @update:model-value="setDeleteDialogOpen"
+      @confirm="handleDelete"
+    />
   </div>
 </template>
