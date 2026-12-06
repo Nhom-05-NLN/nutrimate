@@ -22,6 +22,7 @@ export const useChatStore = defineStore('chat', () => {
   let epoch = 0;
   let sessionReady = false;
   let initializedForIdentity = false;
+  let initializationPromise: Promise<void> | null = null;
 
   function display(message: ChatHistoryMessage): ChatMessage {
     const content = message.role === 'assistant'
@@ -63,6 +64,7 @@ export const useChatStore = defineStore('chat', () => {
   }
   function resetIdentity() {
     epoch++;
+    initializationPromise = null;
     sessionReady = false;
     initializedForIdentity = false;
     requiresAuthentication.value = false;
@@ -106,24 +108,30 @@ export const useChatStore = defineStore('chat', () => {
     await initialize();
   }
 
-  async function initialize() {
+  async function initialize(): Promise<void> {
+    if (initializationPromise) return initializationPromise;
     if (isThinking.value || requiresAuthentication.value || guestSessionExpired.value) return;
     const active = epoch;
     const token = auth.accessToken;
     isThinking.value = true;
     error.value = '';
-    try {
-      if (!await prepareSession(token, active)) return;
-      const list = await fetchChatConversations(token);
-      if (active !== epoch) return;
-      disposeImagePreviews();
-      conversations.value = list;
-      conversationId.value = null;
-      messages.value = [welcome()];
-      hasEarlier.value = false;
-      initializedForIdentity = true;
-    } catch (reason) { if (active === epoch) reportError(reason, 'Không tải được hội thoại.'); }
-    finally { if (active === epoch) isThinking.value = false; }
+    const task = (async () => {
+      try {
+        if (!await prepareSession(token, active)) return;
+        const list = await fetchChatConversations(token);
+        if (active !== epoch) return;
+        disposeImagePreviews();
+        conversations.value = list;
+        conversationId.value = null;
+        messages.value = [welcome()];
+        hasEarlier.value = false;
+        initializedForIdentity = true;
+      } catch (reason) { if (active === epoch) reportError(reason, 'Không tải được hội thoại.'); }
+      finally { if (active === epoch) isThinking.value = false; }
+    })();
+    initializationPromise = task;
+    try { await task; }
+    finally { if (initializationPromise === task) initializationPromise = null; }
   }
   async function selectConversation(id: string) {
     if (isThinking.value || requiresAuthentication.value || guestSessionExpired.value || !id) return;
@@ -324,9 +332,10 @@ export const useChatStore = defineStore('chat', () => {
   }
   function closeChat() { isOpen.value = false; }
   function toggleChat() { if (isOpen.value) closeChat(); else openChat(); }
-  function askAboutOrder(orderCode: string) {
+  async function askAboutOrder(orderCode: string): Promise<void> {
     openChat();
-    void sendMessage(`NutriBot ơi, kiểm tra giúp mình tiến độ đơn hàng #${orderCode} nhé!`);
+    if (!initializedForIdentity) await initialize();
+    await sendMessage(`NutriBot ơi, kiểm tra giúp mình tiến độ đơn hàng #${orderCode} nhé!`);
   }
 
   return {
