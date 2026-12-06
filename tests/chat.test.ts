@@ -228,6 +228,23 @@ test('chat returns the matched knowledge_base answer without replacing it with g
   assert.ok(result.reply.startsWith('Câu trả lời chuẩn'));
   assert.ok(!result.reply.includes(CHAT_DISCLAIMER));
 });
+test('unmatched nutrition questions can still be answered by the AI', async () => {
+  const fallbackRepository = new MemoryRepository();
+  const owner = { userId: 1, guestHash: null } as const;
+  const conversation = await fallbackRepository.create(owner);
+  let generated = false;
+  let receivedSystemPrompt = '';
+  const fallbackService = createChatService(fallbackRepository, async messages => {
+    generated = true;
+    receivedSystemPrompt = messages[0]?.content ?? '';
+    return 'Bạn có thể ưu tiên bữa ăn nhiều rau, đạm nạc và ngũ cốc nguyên hạt, đồng thời kiểm soát khẩu phần.';
+  }, async () => ({ products: [], knowledge: '' }));
+  const result = await fallbackService.ask(owner, conversation.id, randomUUID(), 'Tôi muốn giảm cân thì nên ăn gì');
+  assert.equal(generated, true);
+  assert.match(receivedSystemPrompt, /vẫn được phép trả lời câu hỏi dinh dưỡng/i);
+  assert.match(result.reply, /rau|đạm nạc|ngũ cốc nguyên hạt/i);
+  assert.ok(result.reply.includes(CHAT_DISCLAIMER));
+});
 test('meal suggestion answers do not append the nutrition disclaimer', async () => {
   const suggestionRepository = new MemoryRepository();
   const owner = { userId: 1, guestHash: null } as const;
