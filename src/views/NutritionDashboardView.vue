@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useCartStore } from "../stores/cartStore";
 import { useToastStore } from "../stores/toastStore";
+import ConfirmDeleteModal from "../components/common/ConfirmDeleteModal.vue";
 import {
   fetchCaloriePlan,
   fetchNutritionDiary,
@@ -47,6 +48,14 @@ const selectedDate = ref(today);
 const diary = ref<NutritionDiaryDay | null>(null);
 const isLoadingDiary = ref(true);
 const isSavingDiary = ref(false);
+const mealPendingDeletion = ref<{ id: number; foodName: string; date: string } | null>(null);
+const isMealDeleteDialogOpen = ref(false);
+const mealDeleteDescription = computed(() => {
+  const meal = mealPendingDeletion.value;
+  return meal
+    ? `Bạn có chắc chắn muốn xóa "${meal.foodName}" khỏi nhật ký bữa ăn ngày này không?`
+    : "";
+});
 const diaryError = ref("");
 const caloriePlan = ref<CaloriePlanResponse | null>(null);
 const caloriePlanError = ref("");
@@ -603,11 +612,24 @@ async function saveMeal() {
   }
 }
 
-async function removeMeal(id: number, foodName: string) {
-  if (!window.confirm(`Xóa "${foodName}" khỏi nhật ký bữa ăn ngày này?`)) return;
+function requestRemoveMeal(id: number, foodName: string) {
+  mealPendingDeletion.value = { id, foodName, date: selectedDate.value };
+  isMealDeleteDialogOpen.value = true;
+}
+
+function setMealDeleteDialogOpen(isOpen: boolean) {
+  isMealDeleteDialogOpen.value = isOpen;
+  if (!isOpen) mealPendingDeletion.value = null;
+}
+
+async function confirmRemoveMeal() {
+  const meal = mealPendingDeletion.value;
+  if (!meal || isSavingDiary.value) return;
   isSavingDiary.value = true;
   try {
-    diary.value = await deleteNutritionMeal(id, selectedDate.value);
+    const updatedDiary = await deleteNutritionMeal(meal.id, meal.date);
+    if (selectedDate.value === meal.date) diary.value = updatedDiary;
+    setMealDeleteDialogOpen(false);
     toastStore.show("Đã xóa món ăn khỏi nhật ký.", "success");
   } catch (error: unknown) {
     toastStore.show(
@@ -1449,7 +1471,7 @@ async function addWater(amount: number) {
                 :aria-label="`Xóa ${item.foodName} khỏi nhật ký`"
                 title="Xóa món ăn"
                 class="shrink-0 rounded-lg p-1 text-[#7A866E] hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-                @click="removeMeal(item.id, item.foodName)"
+                @click="requestRemoveMeal(item.id, item.foodName)"
               >
                 <Trash2 class="h-4 w-4" />
               </button>
@@ -1708,5 +1730,13 @@ async function addWater(amount: number) {
         </article>
       </div>
     </div>
+    <ConfirmDeleteModal
+      :model-value="isMealDeleteDialogOpen"
+      title="Xác nhận xóa món ăn"
+      :description="mealDeleteDescription"
+      :saving="isSavingDiary"
+      @update:model-value="setMealDeleteDialogOpen"
+      @confirm="confirmRemoveMeal"
+    />
   </div>
 </template>
