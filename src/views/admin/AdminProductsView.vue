@@ -146,12 +146,13 @@ const isDeleteModalOpen = ref(false);
 const productToDelete = ref<AdminProductItem | null>(null);
 
 function openDeleteModal(prod: AdminProductItem) {
+  if (prod.hasOrders) return;
   productToDelete.value = prod;
   isDeleteModalOpen.value = true;
 }
 
 async function handleConfirmDelete(product: AdminProductItem) {
-  if (saving.value) return;
+  if (saving.value || product.hasOrders) return;
   saving.value = true;
   try {
     await deleteAdminProduct(product.id);
@@ -394,11 +395,13 @@ function openDetailModal(prod: AdminProductItem) {
                 </button>
                 <button
                   type="button"
-                  @click="openDeleteModal(item)"
-                  class="p-1.5 rounded-lg text-[#7A866E] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                  title="Xóa sản phẩm"
+                  @click.stop="openDeleteModal(item)"
+                  :disabled="saving || item.hasOrders"
+                  class="rounded-lg p-2 text-red-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
+                  :title="item.hasOrders ? 'Không thể xóa sản phẩm đã có đơn hàng' : 'Xóa sản phẩm'"
+                  :aria-label="`Xóa sản phẩm ${item.name}`"
                 >
-                  <Trash2 class="w-3.5 h-3.5" />
+                  <Trash2 class="h-4 w-4" />
                 </button>
               </td>
             </tr>
