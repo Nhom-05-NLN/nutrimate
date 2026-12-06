@@ -331,8 +331,10 @@ export async function updateAuthenticatedUser(
   }
 
   const name = requireString(input.name, "họ và tên");
-  const email = requireString(input.email, "email").toLowerCase();
   const phone = requireString(input.phone, "số điện thoại");
+  const requestedEmail = input.email === undefined
+    ? existingUser.email
+    : requireString(input.email, "email").toLowerCase();
 
   if (name.length > 150) {
     throw new AuthServiceError("Họ và tên không được vượt quá 150 ký tự.", 400);
@@ -340,13 +342,16 @@ export async function updateAuthenticatedUser(
   if (phone.length > 20) {
     throw new AuthServiceError("Số điện thoại không được vượt quá 20 ký tự.", 400);
   }
-  if (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (requestedEmail !== existingUser.email.toLowerCase()) {
+    throw new AuthServiceError("Không thể thay đổi email đã đăng ký.", 400);
+  }
+  if (existingUser.email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(existingUser.email)) {
     throw new AuthServiceError("Email không hợp lệ.", 400);
   }
   try {
     const user = await authRepository.updateUserProfile(id, {
       fullName: name,
-      email,
+      email: existingUser.email,
       phone,
     });
     if (!user) {

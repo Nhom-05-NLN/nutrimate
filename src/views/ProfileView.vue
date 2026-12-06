@@ -820,9 +820,8 @@ async function handleAvatarChange(event: Event) {
                 v-model="accountForm.email"
                 maxlength="255"
                 required
-                :disabled="!isEditingAccount || profileSaving"
-                class="w-full rounded-xl border px-3.5 py-3 text-sm text-[#242424] outline-none transition"
-                :class="isEditingAccount ? 'border-[#CCD7BC] bg-white focus:border-[#4D6A34] focus:ring-2 focus:ring-[#4D6A34]/10' : 'border-[#E8ECE3] bg-[#FAFBF8] disabled:cursor-default disabled:opacity-100'"
+                disabled
+                class="w-full cursor-not-allowed rounded-xl border border-[#E8ECE3] bg-[#FAFBF8] px-3.5 py-3 text-sm text-[#242424] opacity-100 outline-none transition"
               />
             </label>
             <label class="block space-y-1.5 sm:col-span-2 sm:max-w-[calc(50%-0.625rem)]">
