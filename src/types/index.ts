@@ -85,6 +85,7 @@ export interface AdminProductItem {
   rating?: number;
   reviewCount?: number;
   soldCount?: number;
+  hasOrders?: boolean;
   unit?: string;
 }
 

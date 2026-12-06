@@ -39,7 +39,8 @@ export async function listAdminProducts(executeQuery = queryPostgres) {
         FROM product_images i WHERE i.product_id=p.product_id), '[]'::json) AS "galleryImages",
       COALESCE(p.description,'') AS description, p.ingredients,
       COALESCE(r.rating,0)::float8 AS rating, COALESCE(r.count,0)::int AS "reviewCount",
-      COALESCE(s.sold,0)::int AS "soldCount"
+      COALESCE(s.sold,0)::int AS "soldCount",
+      EXISTS (SELECT 1 FROM order_items oi WHERE oi.product_id=p.product_id) AS "hasOrders"
     FROM products p LEFT JOIN categories c ON c.category_id=p.category_id
     LEFT JOIN nutrition_facts n ON n.product_id=p.product_id
     LEFT JOIN LATERAL (SELECT AVG(rating) AS rating, COUNT(*) AS count
@@ -184,7 +185,28 @@ export async function saveProduct(data: ProductInput, id?: string) {
   finally { client.release(); }
 }
 
-export async function deleteProduct(id: string, executeQuery = queryPostgres) {
-  const result = await executeQuery('DELETE FROM products WHERE product_id::text=$1 RETURNING product_id',[id]);
-  if (!result.rows.length) throw new ProductInputError('Không tìm thấy sản phẩm.',404);
+export async function deleteProduct(id: string) {
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    const product = await client.query<{ product_id: number }>(
+      'SELECT product_id FROM products WHERE product_id::text=$1 FOR UPDATE', [id],
+    );
+    if (!product.rows.length) throw new ProductInputError('Không tìm thấy sản phẩm.',404);
+
+    const hasOrders = await client.query(
+      'SELECT 1 FROM order_items WHERE product_id=$1 LIMIT 1', [product.rows[0].product_id],
+    );
+    if (hasOrders.rows.length) {
+      throw new ProductInputError('Không thể xóa sản phẩm đã có đơn hàng. Hãy tạm ngừng kinh doanh sản phẩm thay vì xóa.',409);
+    }
+
+    await client.query('DELETE FROM products WHERE product_id=$1', [product.rows[0].product_id]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
