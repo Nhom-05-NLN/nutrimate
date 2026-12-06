@@ -144,7 +144,34 @@ export async function getOrderById(id: string): Promise<Order | null> {
   return order;
 }
 
+const ORDER_PROGRESS_RANK: Partial<Record<OrderStatus, number>> = {
+  pending: 0,
+  confirmed: 1,
+  packing: 2,
+  shipping: 3,
+  delivered: 4,
+};
+
+export class OrderStatusTransitionError extends Error {}
+
+export function canTransitionOrderStatus(current: OrderStatus, next: OrderStatus): boolean {
+  if (current === 'delivered' || current === 'cancelled') return false;
+  if (next === 'cancelled') return true;
+  const currentRank = ORDER_PROGRESS_RANK[current];
+  const nextRank = ORDER_PROGRESS_RANK[next];
+  return currentRank !== undefined && nextRank !== undefined && nextRank > currentRank;
+}
+
 export async function updateStatus(id: string, status: OrderStatus): Promise<Order | null> {
+  const order = await orderRepo.getOrderById(id);
+  if (!order) return null;
+
+  if (!canTransitionOrderStatus(order.status, status)) {
+    throw new OrderStatusTransitionError(
+      `Không thể chuyển trạng thái đơn hàng từ "${order.status}" sang "${status}".`
+    );
+  }
+
   return orderRepo.updateOrderStatus(id, status);
 }
 

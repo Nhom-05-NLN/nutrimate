@@ -67,6 +67,15 @@ export async function getOrderById(req: Request<{ id: string }>, res: Response<A
   }
 }
 
+const VALID_ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set([
+  'pending',
+  'confirmed',
+  'packing',
+  'shipping',
+  'delivered',
+  'cancelled',
+]);
+
 export async function updateOrderStatus(
   req: Request<{ id: string }, ApiResponse<Order>, { status?: OrderStatus }>,
   res: Response<ApiResponse<Order>>
@@ -74,8 +83,8 @@ export async function updateOrderStatus(
   try {
     const { id } = req.params;
     const { status } = req.body;
-    if (!status) {
-      res.status(400).json({ success: false, message: 'Thiếu trạng thái đơn hàng' });
+    if (!status || !VALID_ORDER_STATUSES.has(status)) {
+      res.status(400).json({ success: false, message: 'Trạng thái đơn hàng không hợp lệ' });
       return;
     }
     const updated = await orderService.updateStatus(id, status);
@@ -90,7 +99,8 @@ export async function updateOrderStatus(
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Lỗi khi cập nhật trạng thái đơn hàng';
-    res.status(500).json({ success: false, message });
+    const statusCode = err instanceof orderService.OrderStatusTransitionError ? 400 : 500;
+    res.status(statusCode).json({ success: false, message });
   }
 }
 
