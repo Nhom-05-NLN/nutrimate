@@ -190,8 +190,8 @@ async function handleLogin() {
                   class="ml-2 rounded-lg p-1.5 text-[#8C9882] transition hover:bg-[#F1F4EB] hover:text-[#536124]"
                   @click="showPassword = !showPassword"
                 >
-                  <EyeOff v-if="showPassword" class="h-4.5 w-4.5" />
-                  <Eye v-else class="h-4.5 w-4.5" />
+                  <Eye v-if="showPassword" class="h-4.5 w-4.5" />
+                  <EyeOff v-else class="h-4.5 w-4.5" />
                 </button>
               </div>
             </div>
