@@ -190,8 +190,8 @@ async function handleLogin() {
                   class="ml-2 rounded-lg p-1.5 text-[#8C9882] transition hover:bg-[#F1F4EB] hover:text-[#536124]"
                   @click="showPassword = !showPassword"
                 >
-                  <EyeOff v-if="showPassword" class="h-4.5 w-4.5" />
-                  <Eye v-else class="h-4.5 w-4.5" />
+                  <Eye v-if="showPassword" class="h-4.5 w-4.5" />
+                  <EyeOff v-else class="h-4.5 w-4.5" />
                 </button>
               </div>
             </div>
@@ -201,7 +201,6 @@ async function handleLogin() {
                 <input type="checkbox" v-model="rememberMe" class="h-4 w-4 rounded accent-[#536124]" />
                 <span>{{ isAdminLogin ? 'Ghi nhớ đăng nhập' : 'Ghi nhớ tôi trên thiết bị này' }}</span>
               </label>
-              <a href="#" class="text-xs font-bold text-[#536124] transition hover:text-[#34451F] hover:underline">Quên mật khẩu?</a>
             </div>
 
             <button
