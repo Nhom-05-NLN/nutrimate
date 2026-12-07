@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { findProducts, findProductById, findChatProducts } from '../server/repositories/productRepository.js';
+import { findProducts, findProductById, findChatProducts, findChatProductsByQuery } from '../server/repositories/productRepository.js';
 import { queryPostgres } from '../server/db/index.js';
 
 test('product detail propagates database failures and never substitutes seeded stock', async () => {
@@ -110,4 +110,33 @@ test('chat suggestions filter for complete nutrition before sorting and paginati
   }
   assert.match(calls[1]?.sql ?? '', /WHERE status = TRUE AND calories IS NOT NULL[\s\S]*ORDER BY protein DESC\s+LIMIT/);
   assert.deepEqual(calls[1]?.values, [50, 0]);
+});
+
+test('chat product detail lookup queries current active catalog by product name or SKU', async () => {
+  const calls: { sql: string; values: unknown[] }[] = [];
+  const executeQuery = (async (sql: string, values: unknown[] = []) => {
+    calls.push({ sql, values: [...values] });
+    return {
+      rows: [{
+        id: 63, code: 'NM-PRD-0063', name: 'Sữa chua Hy Lạp', category: 'high-protein',
+        category_name: 'Giàu đạm', price: '23000', image_url: '/images/yogurt.png',
+        description: 'Sữa chua giàu đạm.', ingredients: ['Sữa bò'], usage_instruction: 'Bảo quản lạnh.',
+        unit: 'hũ', package_size: '100 g', status: true, stock_quantity: 59,
+        calories: '96', protein: '10', carbs: '4', fat: '5', sugar: '3', fiber: '0', sodium: '0',
+        rating: '0', review_count: 0, sold_count: '0',
+      }],
+    };
+  }) as typeof queryPostgres;
+
+  const products = await findChatProductsByQuery('Tư vấn thông tin về sản phẩm Sữa chua Hy Lạp', executeQuery);
+
+  assert.equal(products.length, 1);
+  assert.equal(products[0]?.name, 'Sữa chua Hy Lạp');
+  assert.equal(products[0]?.stock, 59);
+  assert.match(calls[0]?.sql ?? '', /WHERE status = TRUE AND \(.*LOWER\(COALESCE\(name, ''\)\) LIKE/s);
+  assert.match(calls[0]?.sql ?? '', /ORDER BY \(.*\) DESC, id DESC\s+LIMIT 3/s);
+  assert.deepEqual(calls[0]?.values, ['%sữa%', '%chua%', '%hy%', '%lạp%']);
+
+  await findChatProductsByQuery('Sản phẩm NM-PRD-0063 có thành phần gì?', executeQuery);
+  assert.ok(calls[1]?.values.includes('NM-PRD-0063'));
 });

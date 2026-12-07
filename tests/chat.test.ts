@@ -9,7 +9,7 @@ import { createChatController } from '../server/controllers/chatController.js';
 import { createChatIdentity, verifyCustomerJwt } from '../server/middleware/chatIdentity.js';
 import { ChatConversationRepository } from '../server/repositories/chatConversationRepository.js';
 import { findChatOrderByCode } from '../server/repositories/orderRepository.js';
-import { asksForProductSuggestions, boundedContext, createChatService, findRequestedOrderCode, matchKnowledgeBase } from '../server/services/chatService.js';
+import { asksAboutProductDetails, asksForProductSuggestions, boundedContext, createChatService, findRequestedOrderCode, matchKnowledgeBase } from '../server/services/chatService.js';
 import { generateChatReply, type LlmMessage } from '../server/services/chatLlmService.js';
 import { CHAT_DISCLAIMER, ChatError, type ChatOwner, type Conversation, type StoredChatMessage } from '../server/types/chat.js';
 import { getAllKnowledge } from '../server/repositories/chatRepository.js';
@@ -214,6 +214,12 @@ test('product cards are requested only when the customer asks for food suggestio
   assert.equal(asksForProductSuggestions('Chất xơ có tác dụng gì?'), false);
   assert.equal(asksForProductSuggestions('Tôi muốn giảm cân thì nên ăn thế nào?'), false);
 });
+test('product detail questions are routed to catalog lookup', () => {
+  assert.equal(asksAboutProductDetails('Tư vấn thông tin về sản phẩm Sữa chua Hy Lạp'), true);
+  assert.equal(asksAboutProductDetails('Sản phẩm NM-PRD-0063 có thành phần gì?'), true);
+  assert.equal(asksAboutProductDetails('Sữa chua Hy Lạp có bao nhiêu protein?'), true);
+  assert.equal(asksAboutProductDetails('Tôi muốn giảm cân thì nên ăn thế nào?'), false);
+});
 test('chat returns the matched knowledge_base answer without replacing it with generated text', async () => {
   const knowledgeRepository = new MemoryRepository();
   const owner = { userId: 1, guestHash: null } as const;
@@ -292,6 +298,50 @@ test('product suggestions use real product context even when nutrition knowledge
   const result = await suggestionService.ask(owner, conversation.id, randomUUID(), 'Gợi ý món giàu protein, ít đường');
   assert.equal(generated, true);
   assert.match(result.reply, /Đậu gà rang/);
+  assert.deepEqual(result.suggestedProducts, [product]);
+  assert.ok(!result.reply.includes(CHAT_DISCLAIMER));
+});
+test('product detail answers use matching catalog context instead of a generic knowledge answer', async () => {
+  const detailRepository = new MemoryRepository();
+  const owner = { userId: 1, guestHash: null } as const;
+  const conversation = await detailRepository.create(owner);
+  const product: Product = {
+    id: '63',
+    code: 'NM-PRD-0063',
+    name: 'Sữa chua Hy Lạp',
+    category: 'high-protein',
+    categoryName: 'Giàu đạm',
+    price: 23000,
+    image: '/images/greek-yogurt.png',
+    description: 'Sữa chua giàu đạm.',
+    ingredients: ['Sữa bò'],
+    usageInstruction: 'Bảo quản lạnh.',
+    unit: 'hũ',
+    package_size: '100 g',
+    nutrition: { calories: 96, protein: 10, carbs: 4, fat: 5, sugar: 3 },
+    stock: 59,
+    rating: 0,
+    reviewCount: 0,
+    badges: [],
+    bestFor: '',
+  };
+  let generated = false;
+  const detailService = createChatService(detailRepository, async messages => {
+    generated = true;
+    const prompt = messages[0]?.content ?? '';
+    assert.match(prompt, /chỉ trả lời bằng thông tin sản phẩm khớp/i);
+    assert.match(prompt, /"name":"Sữa chua Hy Lạp"/);
+    assert.match(prompt, /"ingredients":\["Sữa bò"\]/);
+    assert.match(prompt, /"usageInstruction":"Bảo quản lạnh\."/);
+    return 'Sữa chua Hy Lạp có 10 g protein trong 100 g và cần được bảo quản lạnh.';
+  }, async () => ({
+    products: [product],
+    knowledge: 'FAQ chung',
+    knowledgeAnswer: 'FAQ chung không chứa thông tin sản phẩm.',
+  }));
+  const result = await detailService.ask(owner, conversation.id, randomUUID(), 'Tư vấn thông tin về sản phẩm Sữa chua Hy Lạp');
+  assert.equal(generated, true);
+  assert.match(result.reply, /10 g protein/);
   assert.deepEqual(result.suggestedProducts, [product]);
   assert.ok(!result.reply.includes(CHAT_DISCLAIMER));
 });
