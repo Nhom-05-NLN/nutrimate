@@ -296,6 +296,50 @@ export async function findChatProducts(filter: ProductFilterQuery, executeQuery 
     product.nutrition.carbs, product.nutrition.fat, product.nutrition.sugar].every(Number.isFinite)).slice(0, 3);
 }
 
+const chatProductQueryStopWords = new Set([
+  'ai', 'anh', 'bao', 'ban', 'bi', 'cho', 'co', 'cua', 'de', 'gi', 'hay', 'la', 'lam',
+  'ma', 'minh', 'nao', 'nhieu', 'nhu', 'pham', 'san', 'sao', 'toi', 'thong', 'tin', 'tu', 'van', 've',
+]);
+
+function chatProductQueryTerms(question: string): string[] {
+  const terms = question.toLocaleLowerCase('vi').match(/[\p{L}\p{N}]+/gu) ?? [];
+  return [...new Set(terms.filter(term => {
+    const normalized = term.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+    return term.length > 1 && !chatProductQueryStopWords.has(normalized);
+  }))];
+}
+
+export async function findChatProductsByQuery(
+  question: string,
+  executeQuery = queryPostgres,
+): Promise<ChatSuggestedProduct[]> {
+  const terms = chatProductQueryTerms(question);
+  const productCode = question.match(/\bNM-PRD-\d{4}\b/i)?.[0].toUpperCase();
+  if (!terms.length && !productCode) return [];
+
+  const values: string[] = [];
+  const matchScores: string[] = [];
+  const conditions: string[] = [];
+  for (const term of terms) {
+    const parameter = `$${values.push(`%${term}%`)}`;
+    conditions.push(`LOWER(COALESCE(name, '')) LIKE ${parameter}`);
+    matchScores.push(`CASE WHEN LOWER(COALESCE(name, '')) LIKE ${parameter} THEN 1 ELSE 0 END`);
+  }
+  if (productCode) {
+    const parameter = `$${values.push(productCode)}`;
+    conditions.push(`UPPER(COALESCE(code, '')) = ${parameter}`);
+    matchScores.push(`CASE WHEN UPPER(COALESCE(code, '')) = ${parameter} THEN ${terms.length + 1} ELSE 0 END`);
+  }
+
+  const result = await executeQuery<ProductRow>(`
+    SELECT * FROM (${productReadSql}) products
+    WHERE status = TRUE AND (${conditions.join(' OR ')})
+    ORDER BY (${matchScores.join(' + ')}) DESC, id DESC
+    LIMIT 3
+  `, values);
+  return result.rows.map(mapRowToProduct);
+}
+
 export async function findProductById(id: string, executeQuery = queryPostgres): Promise<Product | null> {
   const result = await executeQuery<ProductRow>(`
     SELECT products.* FROM (${productReadSql}) products
